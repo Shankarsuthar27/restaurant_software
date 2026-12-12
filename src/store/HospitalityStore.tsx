@@ -26,6 +26,7 @@ import { auth, db, DEFAULT_PROPERTY_ID } from '../firebase/config';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
 import { importRestaurantMenu, readOperations, saveOperations, watchRevision } from '../firebase/operationalStore';
 import { listSaasTenants, provisionTenant, updateSaasTenantStatus } from '../firebase/firestoreService';
+import { navigatePath, routeFromPath, routePaths } from '../routes';
 
 export interface ToastItem {
   id: string;
@@ -173,13 +174,51 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const saves = useRef(Promise.resolve());
   const writer = useRef<((update: React.SetStateAction<HospitalityState>) => void) | null>(null);
   const setState = useCallback((update: React.SetStateAction<HospitalityState>) => writer.current?.(update), []);
-  const [route, setRoute] = useState<AppRoute>('pos-tables');
+  const [route, setRouteState] = useState<AppRoute>(() => routeFromPath(window.location.pathname) ?? 'dashboard');
+  const setRoute = useCallback((next: AppRoute) => {
+    setRouteState(next);
+    navigatePath(routePaths[next]);
+  }, []);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [tenderOrderId, setTenderOrderId] = useState<string | null>(null);
   const [printDoc, setPrintDoc] = useState<PrintDocument | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [propertyId, setPropertyId] = useState<string>(DEFAULT_PROPERTY_ID);
-  const [superAdminMode, setSuperAdminMode] = useState<boolean>(false);
+  const [superAdminMode, setSuperAdminModeState] = useState<boolean>(false);
+  const setSuperAdminMode = useCallback((value: boolean) => {
+    setSuperAdminModeState(value);
+    if (value) navigatePath('/super-admin');
+  }, []);
+
+  useEffect(() => {
+    const handleLocation = () => {
+      if (currentUser && (window.location.pathname === '/login' || window.location.pathname === '/')) {
+        if (currentUser.role === 'super_admin' && !writer.current) navigatePath('/super-admin', true);
+        else {
+          setRouteState('dashboard');
+          navigatePath('/dashboard', true);
+        }
+        return;
+      }
+      if (window.location.pathname === '/super-admin') {
+        if (currentUser?.role === 'super_admin') setSuperAdminModeState(true);
+        else if (currentUser) navigatePath('/dashboard', true);
+        return;
+      }
+      const next = routeFromPath(window.location.pathname);
+      if (next) {
+        if (currentUser?.role === 'super_admin' && !writer.current) {
+          setSuperAdminModeState(true);
+          navigatePath('/super-admin', true);
+          return;
+        }
+        setRouteState(next);
+        if (currentUser?.role === 'super_admin') setSuperAdminModeState(false);
+      }
+    };
+    window.addEventListener('popstate', handleLocation);
+    return () => window.removeEventListener('popstate', handleLocation);
+  }, [currentUser]);
   const [saasTenants, setSaasTenants] = useState<SaasTenantRecord[]>(() => {
     try {
       const raw = localStorage.getItem('restoos_saas_tenants_v1');
@@ -249,12 +288,15 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setActiveOrderId(null);
       setTenderOrderId(null);
       setPrintDoc(null);
-      setRoute('pos-tables');
+      setRouteState(routeFromPath(window.location.pathname) ?? 'dashboard');
       renderState(createSeedState());
       setStoreFailed(false);
       setSaving(false);
       setStoreStatus(account ? 'Loading Firestore data...' : '');
-      if (!account) return;
+      if (!account) {
+        if (window.location.pathname === '/') navigatePath('/login', true);
+        return;
+      }
       let active = true;
       let requested = 0;
       let revision = -1;
@@ -303,6 +345,10 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         revision = loaded.revision;
         renderState(snapshot);
         setCurrentUser(user);
+        if (window.location.pathname === '/' || window.location.pathname === '/login' || window.location.pathname === '/super-admin' || !routeFromPath(window.location.pathname)) {
+          setRouteState('dashboard');
+          navigatePath('/dashboard', true);
+        }
         setStoreStatus('');
         writer.current = update => {
           requested++;
@@ -404,6 +450,7 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
     writer.current = null;
     setCurrentUser(null);
     setSuperAdminMode(false);
+    navigatePath('/login');
     setStoreStatus('Signing out...');
     await saves.current;
     await signOut(auth).catch(error => { setStoreFailed(true); setStoreStatus(error.message); });

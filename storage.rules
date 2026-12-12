@@ -1,0 +1,30 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isImageUnder10MB() {
+      return request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // Menu item images
+    match /properties/{propertyId}/menu/{itemId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && isImageUnder10MB();
+    }
+
+    // Restaurant / Hotel branding (logos, banners)
+    match /properties/{propertyId}/branding/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && isImageUnder10MB();
+    }
+
+    // Invoices, KOT PDFs, Guest ID documents
+    match /properties/{propertyId}/documents/{docId} {
+      allow read, write: if isSignedIn() && request.resource.size < 15 * 1024 * 1024;
+    }
+  }
+}

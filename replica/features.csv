@@ -1,0 +1,61 @@
+feature,area,priority,original,clone,notes
+Staff login with username password visibility toggle and Remember Me,auth,must,yes,yes,S01 LoginScreen with role quick-switch & visibility toggle
+Role-based access control gating dashboard widgets and restaurant settings,auth,must,yes,yes,Staff roles modeled & persisted in HospitalityStore
+Visual Floor and Table View with area tabs (Dine In RoofTop AC Room) and 3-state color legend,tables,must,yes,yes,S08 TableViewScreen 6-col grid + Available/Running/Pending legend
+Room Service area tab listing hotel rooms (Room 101-105) as POS order locations,tables,must,yes,yes,S08b Room Service tab dynamically synced to Hotel Rooms
+Split Table and Move KOT/Items between tables,tables,must,yes,yes,S08 Split Table button & interactive Move KOT mode
+Merge multiple free tables into a named combined table printed on KOTs,tables,must,yes,yes,S10 Table Name Merge modal
+3-pane POS Billing screen with category rail item photo grid and right order cart,pos billing,must,yes,yes,S12 PosBillingScreen
+Switch service modes Dine In (F1) Self Service (F3) and Delivery (F5) with confirmation,pos billing,must,yes,yes,S12 mode tabs + keyboard shortcuts + confirmation dialog
+Fast item search (ESCAPE) and Short Code entry (F2 Item Code * qty),pos billing,must,yes,yes,S12 supports 101*2 syntax + Escape/F2 focus
+Item variations (Half/Full) and add-on modifier selection modal with live price,pos billing,must,yes,yes,S13 variation & addon picker modal
+Open Item modal for ad-hoc billing with custom price qty and multi-tax checkboxes,pos billing,must,yes,yes,S15 Open Item modal with GST slab selector
+Bill-level context controls (PAX Bill Wise Comment Waiter/Delivery Boy) and live KPI strip,pos billing,must,yes,yes,S12 context strip + live today sales/running KPIs
+Fire KOT (Save K / Save & Print F4) and No-Charge KOT (NC KOT),kot,must,yes,yes,S12 delta KOT firing + NC KOT + K/F4 shortcuts
+1-tap Kot Bill Print and Tender split-button (F9) with payment mode dropdown,billing,must,yes,yes,S12 split button + Room Folio option + F9 shortcut
+Tender settlement drawer with 7 payment modes (Cash Card Wallet Razorpay UPI COD Online) and split payment,billing,must,yes,yes,S11 TenderDrawer + Room Folio Posting + Balance/Cash Return
+Sale Summary charges (Discount Loyalty Redeem Delivery Container Waiter Tip Service Charge % Remove Tax),billing,must,yes,yes,S11 Sale Summary with promo picker & charge resets
+Complimentary bill settlement (Save Bill As Complimentary) and E-Bill toggle,billing,must,yes,yes,S11 Complimentary CTA + WhatsApp E-Bill checkbox
+Customer lookup by mobile with Add Customer modal (Name GST Address Email DOB Anniversary Gender),crm,must,yes,yes,S09 CustomerModal with live mobile autocomplete
+Live Operations Bill View (pending-for-tender card wall with channel tabs Print and Tender),orders,must,yes,yes,S17a LiveOpsScreen Pending Bills tab
+Live Operations Kot View (KDS pending KOT cards with Cancel),kds,must,yes,yes,S17b LiveOpsScreen KDS with Preparing/Ready/Bump/Cancel
+Recent Orders quick modal (Dine In Pick Up Delivery NC KOT and grouped KOT tabs),orders,must,yes,yes,S16 Recent Orders modal in AppShell header
+Menu Management hub (Items Categories Variations Add-on Groups Tables Areas),menu,must,yes,yes,S18/S19/S25 MenuManagementScreen
+Indian Tax rule management (CGST SGST UTGST VAT CESS Inclusive/Exclusive/No Tax),settings,must,yes,yes,S19b Tax Rules tab + inclusive/exclusive GST engine
+KOT Listing audit ledger with status legend (Running Pending For Bill Complete Cancelled) and filters,reports,must,yes,yes,S21 ReportsScreen KOT Listing tab
+Bill Listing audit ledger with Room No Room Posting flags SGST/CGST breakdown Reprint Cancel and Update Payment Mode,reports,must,yes,yes,S22 ReportsScreen Bill Listing + CSV export + Room Posting reversal on void
+Thermal 58mm/80mm KOT and Bill print preview layout,printing,must,yes,yes,PrintModal with dedicated @media print 80mm thermal & A4 GST sheets
+Scheduled Item Stock Status (86ing with Start Date and End Date auto re-enable),menu,should,yes,yes,S17d bulk scheduled stock manager
+Add-on option On/Off availability manager grouped by Item and Min/Max rules,menu,should,yes,yes,S17e Add-on On/Off toggles
+Discount and promo code management (percentage/fixed POS/Online item/bill scope),menu,should,yes,yes,S19 Discounts tab wired into Tender promo picker
+Bulk Item Upload Bulk Modification and Bulk Update tools,menu,should,yes,partial,Item editor & bulk stock ready; CSV bulk item uploader planned in backend phase
+Recent Advance Orders / Catering ledger with Delivery Date/Time Advance Paid Net and Due amounts,orders,should,yes,yes,S23 Advance Orders ledger + schedule modal
+Birthday Customers date search modal for CRM outreach,crm,should,yes,yes,S07 Birthday modal in top bar
+Customer Loyalty points earn balance display and redemption at Tender,crm,should,yes,yes,Auto-earn 1 pt per ₹100 + live redeem in S11 Tender
+Live network status indicator (Online/Slow latency ms Mbps) and Manual-Sync button,pos billing,should,yes,yes,AppShell live network pill + manual sync
+Account Summary drawer (Plan Expiry Quick Settings counts Logout),settings,should,yes,yes,S05/S06 Account Summary drawer
+Sync Menu Rate button and POS/Web image sequence & tag management,menu,should,yes,partial,POS vs Online prices stored per item; drag-sort image sequence deferred
+Admin Dashboard analytics widgets (Sales Orders Avg Ticket Payment Mix) for manager/owner roles,reports,should,yes,yes,S26 unified hospitality & POS KPI dashboard
+Aggregator Outlet Online/Offline status toggles (Zomato/Swiggy UI switches),integrations,should,yes,yes,S17c Channel Status switches
+Upload image at billing flag and Popular item tagging,menu,could,yes,partial,isPopular flag modeled; camera upload at billing deferred
+Ignore Selling Report flag per item,menu,could,yes,yes,Modeled in MenuItem schema & store
+Web/App channel-specific pricing and item images,menu,could,yes,partial,priceOnline modeled per item; web storefront deferred
+Multi-outlet franchise switching and consolidated reporting,multi-outlet,could,yes,no,PostgreSQL schema is multi-outlet (outlet_id); UI switcher planned in backend phase
+Live Zomato and Swiggy aggregator partner contracts and live credentials,integrations,could,yes,skip,requires official merchant/aggregator partner API contracts
+Third-party Interakt WhatsApp Business paid subscription and live phone pairing,integrations,could,yes,skip,bring-your-own WhatsApp Business / Interakt API keys in settings
+RestoGenie proprietary Windows/Desktop Offline POS binary installer,pos billing,could,yes,skip,replace clean-room with Web PWA + IndexedDB/localStorage offline persistence
+RestoGenie branding logos copy and SaaS subscription billing portal,branding,could,yes,skip,clean-room clone ships under HospitFlow placeholder ready for replica-brand
+Hotel PMS Unified Dashboard (Occupancy % Arrivals Departures In-House ADR RevPAR + POS Sales),pms dashboard,must,no,yes,S26 DashboardScreen
+Interactive multi-day Room Calendar / Tape Chart (Gantt view with click-drag booking and status colors),pms tape chart,must,no,yes,S27 TapeChartScreen 7/14/21-day Gantt with overlap guard
+Room Reservations CRUD (Walk-in Direct OTA dates rate plan advance deposit Check-In Cancel No-Show),pms reservations,must,no,yes,S28 ReservationsScreen with check-in folio auto-open
+Guest Management directory unified with POS CRM (ID proof Aadhaar/Passport GSTIN stay history VIP/Blacklist),pms guests,must,no,yes,S29 GuestsScreen + slide-over detail drawer
+Room Management (Room Types Physical Rooms 101-105 synced to POS Room tab base/seasonal tariffs hotel GST 12%/18%),pms rooms,must,no,yes,S30 RoomsScreen synced to POS Room Service tab
+Housekeeping Board (Clean Dirty Inspected In-Progress OOO attendant assignment auto-dirty on checkout),pms housekeeping,must,no,yes,S31 HousekeepingScreen + auto-dirty on checkout
+Guest Billing and Folios ledger combining Room Tariff GST Advances and Checkout GST Tax Invoice,pms folios,must,no,yes,S32 FoliosScreen + printable A4 GST Tax Invoice
+Automatic POS Room Service to Hotel Guest Folio posting (Room Posting = Yes on S11/S22 posts directly to S32 Folio),pms folios,must,no,yes,Full end-to-end bridge across S08b -> S12 -> S11 -> S22 -> S32 (including void reversal)
+Split Guest Folio (Company GST room invoice vs Personal F&B folio),pms folios,should,no,yes,S32 sub-folio filtering & assignment
+Night Audit routine (auto-post nightly room tariffs & taxes for all in-house reservations),pms folios,should,no,yes,Idempotent runNightAudit() on Dashboard & Folios
+Housekeeping maintenance ticket logging and Out-of-Order room blocking on Tape Chart,pms housekeeping,should,no,yes,S31 OOO modal automatically blocks booking on S27/S28
+Property & Hotel Settings (Check-in/out times invoice series POS room-posting rules Front Desk & Housekeeping roles),pms settings,must,no,yes,S33 SettingsScreen
+Combined Hotel + Restaurant Daily Revenue & GST Summary Report (Room + F&B tax breakdown),reports,should,no,yes,Dashboard + Bill GST CSV + Hotel Folio GST Invoice
+Guest stay & F&B loyalty points unified across Hotel Checkout and POS Billing,crm,could,no,yes,Shared customers table across POS & PMS

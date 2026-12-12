@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.token.superAdmin == true ||
+        exists(/databases/$(database)/documents/saasPlatform/superAdmin) &&
+        get(/databases/$(database)/documents/saasPlatform/superAdmin).data.uids.hasAny([request.auth.uid])
+      );
+    }
+
+    function hasStaffProfile(propertyId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/properties/$(propertyId)/staff/$(request.auth.uid));
+    }
+
+    function staffData(propertyId) {
+      return get(/databases/$(database)/documents/properties/$(propertyId)/staff/$(request.auth.uid)).data;
+    }
+
+    function isActiveStaff(propertyId) {
+      return hasStaffProfile(propertyId) && staffData(propertyId).status == 'ACTIVE';
+    }
+
+    function isOwner(propertyId) {
+      return isActiveStaff(propertyId) && staffData(propertyId).role == 'Owner';
+    }
+
+    function tenantData(propertyId) {
+      return get(/databases/$(database)/documents/saasTenants/$(propertyId)).data;
+    }
+
+    function isTenantSubscriptionActive(propertyId) {
+      return exists(/databases/$(database)/documents/saasTenants/$(propertyId)) &&
+        (tenantData(propertyId).subscriptionStatus == 'ACTIVE' ||
+         tenantData(propertyId).subscriptionStatus == 'TRIAL');
+    }
+
+    function tenantOwnerMatches(propertyId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/saasTenants/$(propertyId)) &&
+        (tenantData(propertyId).ownerEmail == request.auth.token.email ||
+         tenantData(propertyId).ownerUid == request.auth.uid);
+    }
+
+    function isActiveSaasUser(loginKey, propertyId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/saasUsers/$(loginKey)) &&
+        get(/databases/$(database)/documents/saasUsers/$(loginKey)).data.propertyId == propertyId &&
+        get(/databases/$(database)/documents/saasUsers/$(loginKey)).data.status == 'ACTIVE';
+    }
+
+    // --- A. SaaS Platform & Control Plane ---
+    match /saasPlatform/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /saasTenants/{propertyId} {
+      allow get: if isSignedIn();
+      allow list, write: if isSuperAdmin();
+    }
+
+    match /saasDomains/{domain} {
+      allow get: if true; // Public resolution for QR / online ordering domain slug
+      allow list, write: if isSuperAdmin();
+    }
+
+    match /saasUsers/{loginKey} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && request.query.limit <= 5;
+      allow create, update: if isSuperAdmin() ||
+        (request.resource.data.propertyId != null && isOwner(request.resource.data.propertyId));
+      allow delete: if isSuperAdmin();
+    }
+
+    // --- B. Tenant-Scoped Property Document & Subcollections ---
+    match /properties/{propertyId} {
+      allow read, write: if isSuperAdmin() ||
+        ((isActiveStaff(propertyId) || tenantOwnerMatches(propertyId)) && isTenantSubscriptionActive(propertyId));
+
+      // Public read for QR menu & online ordering catalog
+      match /menuCategories/{categoryId} {
+        allow get, list: if isTenantSubscriptionActive(propertyId);
+        allow write: if isSuperAdmin() || (isActiveStaff(propertyId) && isTenantSubscriptionActive(propertyId));
+      }
+
+      match /menuItems/{itemId} {
+        allow get, list: if isTenantSubscriptionActive(propertyId);
+        allow write: if isSuperAdmin() || (isActiveStaff(propertyId) && isTenantSubscriptionActive(propertyId));
+      }
+
+      match /onlineOrders/{orderId} {
+        allow create: if isTenantSubscriptionActive(propertyId);
+        allow read, update, delete: if isSuperAdmin() || (isActiveStaff(propertyId) && isTenantSubscriptionActive(propertyId));
+      }
+
+      // All other operational subcollections (orders, kots, tables, bills, dayCloses,
+      // reservations, folios, rooms, housekeeping, customers, staff, auditTrail, etc.)
+      match /{subcollection=**} {
+        allow read, write: if isSuperAdmin() ||
+          ((isActiveStaff(propertyId) || tenantOwnerMatches(propertyId)) && isTenantSubscriptionActive(propertyId));
+      }
+    }
+  }
+}

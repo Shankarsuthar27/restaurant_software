@@ -1,0 +1,418 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HospitFlow Analytics Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg: #ffffff;
+      --color-surface: #f4f6f9;
+      --color-surface-raised: #ffffff;
+      --color-border: #dce1ea;
+      --color-text: #0f172a;
+      --color-text-muted: #475569;
+      --color-accent: #1e3a8a;
+      --color-accent-secondary: #0f766e;
+      --color-success: #15803d;
+      --color-danger: #b91c1c;
+      --color-birthday: #ec4899;
+      --radius-md: 10px;
+      --font-sans: 'Inter', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--color-surface);
+      color: var(--color-text);
+      margin: 0;
+    }
+    .font-mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .scrollbar-hide::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen flex overflow-hidden" data-sd-id="1">
+    <!-- Sidebar (Desktop) -->
+    <aside class="hidden lg:flex flex-col w-64 shrink-0 bg-white border-r border-[var(--color-border)] z-50" data-sd-id="2">
+      <div class="h-16 px-6 flex items-center gap-3 border-b border-[var(--color-border)]" data-sd-id="3">
+        <div class="w-9 h-9 rounded-[10px] bg-[var(--color-accent)] text-white flex items-center justify-center font-bold text-lg" data-sd-id="4">
+          HF
+        </div>
+        <div class="min-w-0" data-sd-id="5">
+          <div class="text-sm font-bold leading-tight" data-sd-id="6">HospitFlow</div>
+          <div class="text-[10px] text-[var(--color-text-muted)]" data-sd-id="7">Enterprise ERP</div>
+        </div>
+      </div>
+      <nav class="flex-1 overflow-y-auto p-4 space-y-6" data-sd-id="8">
+        <div data-sd-id="9">
+          <div class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400" data-sd-id="10">Main Menu</div>
+          <div class="space-y-1" data-sd-id="11">
+            <a href="#" id="nav-dashboard" class="flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg bg-[var(--color-accent)] text-white" data-sd-id="12">
+              <iconify-icon icon="lucide:layout-dashboard" class="text-lg"></iconify-icon>
+              Analytics Hub
+            </a>
+            <a href="#" id="nav-pos" class="flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-subtle)]" data-sd-id="13">
+              <iconify-icon icon="lucide:utensils-crossed" class="text-lg"></iconify-icon>
+              POS Floor
+            </a>
+            <a href="#" id="nav-inventory" class="flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-subtle)]" data-sd-id="14">
+              <iconify-icon icon="lucide:clipboard-list" class="text-lg"></iconify-icon>
+              Inventory Control
+            </a>
+          </div>
+        </div>
+        <div data-sd-id="15">
+          <div class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400" data-sd-id="16">Guest &amp; F&amp;B</div>
+          <div class="space-y-1" data-sd-id="17">
+            <a href="#" id="nav-crm" class="flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-subtle)]" data-sd-id="18">
+              <iconify-icon icon="lucide:users-round" class="text-lg"></iconify-icon>
+              CRM &amp; Birthdays
+            </a>
+            <a href="#" id="nav-menu" class="flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-subtle)]" data-sd-id="19">
+              <iconify-icon icon="lucide:book-open" class="text-lg"></iconify-icon>
+              Menu Engineering
+            </a>
+          </div>
+        </div>
+      </nav>
+      <div class="p-4 border-t border-[var(--color-border)]" data-sd-id="20">
+        <div class="flex items-center gap-3 p-2 rounded-xl bg-slate-50 border border-slate-100" data-sd-id="21">
+          <div class="w-8 h-8 rounded-full bg-[var(--color-accent)] flex items-center justify-center text-white text-xs font-bold" data-sd-id="22">JD</div>
+          <div class="min-w-0" data-sd-id="23">
+            <div class="text-xs font-bold truncate" data-sd-id="24">Joydeep Das</div>
+            <div class="text-[10px] text-[var(--color-text-muted)]" data-sd-id="25">Admin Manager</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 min-w-0 flex flex-col relative overflow-y-auto" data-sd-id="26">
+      <!-- Sticky Top Nav -->
+      <header class="h-16 bg-white border-b border-[var(--color-border)] px-6 flex items-center justify-between sticky top-0 z-40" data-sd-id="27">
+        <div class="flex items-center gap-4" data-sd-id="28">
+          <button class="lg:hidden p-2 text-slate-500" data-sd-id="29">
+            <iconify-icon icon="lucide:menu" class="text-2xl"></iconify-icon>
+          </button>
+          <h1 class="text-lg font-bold tracking-tight text-[var(--color-text)]" data-sd-id="30">Operational Insights</h1>
+          <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-100 uppercase tracking-wide" data-sd-id="31">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" data-sd-id="32"></span> Live Sync Active
+          </div>
+        </div>
+        <div class="flex items-center gap-3" data-sd-id="33">
+          <button id="header-birthday-btn" class="flex items-center gap-2 px-4 py-2 rounded-full bg-pink-50 text-pink-600 border border-pink-100 text-xs font-bold hover:bg-pink-100 transition-colors" data-sd-id="34">
+            <iconify-icon icon="lucide:cake"></iconify-icon>
+            3 Birthdays Today
+          </button>
+          <div class="h-8 w-px bg-slate-200" data-sd-id="35"></div>
+          <div class="flex items-center gap-2 text-xs font-medium text-slate-500" data-sd-id="36">
+            <iconify-icon icon="lucide:calendar" class="text-lg"></iconify-icon>
+            Oct 24, 2023
+          </div>
+        </div>
+      </header>
+
+      <main class="p-6 space-y-6" data-sd-id="37">
+        <!-- Top Charts: Sales & Online Orders -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" data-sd-id="38">
+          <!-- Revenue Trend Chart -->
+          <div class="bg-white rounded-[14px] border border-[var(--color-border)] p-6 shadow-sm" data-sd-id="39">
+            <div class="flex items-center justify-between mb-6" data-sd-id="40">
+              <div data-sd-id="41">
+                <h3 class="text-sm font-bold text-slate-800" data-sd-id="42">Revenue &amp; Footfall Trend</h3>
+                <p class="text-[11px] text-slate-400" data-sd-id="43">7-day rolling window analytics</p>
+              </div>
+              <select class="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50 px-2 py-1 rounded-md border-none focus:ring-0" data-sd-id="44">
+                <option data-sd-id="45">Last 7 Days</option>
+                <option data-sd-id="46">Monthly</option>
+              </select>
+            </div>
+            <div class="h-[240px] flex items-end gap-3 pb-2" data-sd-id="47">
+              <div class="flex-1 flex flex-col justify-end gap-1 group" data-sd-id="48">
+                <div class="bg-indigo-600 rounded-t-md w-full h-[60%] transition-all hover:opacity-80 relative" data-sd-id="49">
+                  <div class="absolute -top-6 left-1/2 -translate-x-1/2 text-[9px] font-bold text-indigo-600 opacity-0 group-hover:opacity-100" data-sd-id="50">₹42k</div>
+                </div>
+                <div class="text-[9px] text-center font-bold text-slate-400" data-sd-id="51">Mon</div>
+              </div>
+              <div class="flex-1 flex flex-col justify-end gap-1 group" data-sd-id="52">
+                <div class="bg-indigo-600 rounded-t-md w-full h-[45%] transition-all hover:opacity-80" data-sd-id="53"></div>
+                <div class="text-[9px] text-center font-bold text-slate-400" data-sd-id="54">Tue</div>
+              </div>
+              <div class="flex-1 flex flex-col justify-end gap-1 group" data-sd-id="55">
+                <div class="bg-indigo-600 rounded-t-md w-full h-[85%] transition-all hover:opacity-80" data-sd-id="56"></div>
+                <div class="text-[9px] text-center font-bold text-slate-400" data-sd-id="57">Wed</div>
+              </div>
+              <div class="flex-1 flex flex-col justify-end gap-1 group" data-sd-id="58">
+                <div class="bg-indigo-600 rounded-t-md w-full h-[70%] transition-all hover:opacity-80" data-sd-id="59"></div>
+                <div class="text-[9px] text-center font-bold text-slate-400" data-sd-id="60">Thu</div>
+              </div>
+              <div class="flex-1 flex flex-col justify-end gap-1 group" data-sd-id="61">
+                <div class="bg-indigo-600 rounded-t-md w-full h-[55%] transition-all hover:opacity-80" data-sd-id="62"></div>
+                <div class="text-[9px] text-center font-bold text-slate-400" data-sd-id="63">Fri</div>
+              </div>
+              <div class="flex-1 flex flex-col justify-end gap-1 group" data-sd-id="64">
+                <div class="bg-emerald-500 rounded-t-md w-full h-[95%] transition-all hover:opacity-80" data-sd-id="65"></div>
+                <div class="text-[9px] text-center font-bold text-slate-400" data-sd-id="66">Sat</div>
+              </div>
+              <div class="flex-1 flex flex-col justify-end gap-1 group" data-sd-id="67">
+                <div class="bg-emerald-500 rounded-t-md w-full h-[98%] transition-all hover:opacity-80" data-sd-id="68"></div>
+                <div class="text-[9px] text-center font-bold text-slate-400" data-sd-id="69">Sun</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Channel Performance Chart -->
+          <div class="bg-white rounded-[14px] border border-[var(--color-border)] p-6 shadow-sm" data-sd-id="70">
+            <div class="flex items-center justify-between mb-6" data-sd-id="71">
+              <div data-sd-id="72">
+                <h3 class="text-sm font-bold text-slate-800" data-sd-id="73">Online Channel Split</h3>
+                <p class="text-[11px] text-slate-400" data-sd-id="74">Zomato vs Swiggy vs Direct</p>
+              </div>
+              <div class="flex gap-1.5" data-sd-id="75">
+                <span class="flex items-center gap-1 text-[10px] font-bold text-orange-500" data-sd-id="76"><span class="w-2 h-2 rounded-full bg-orange-500" data-sd-id="77"></span> Zom</span>
+                <span class="flex items-center gap-1 text-[10px] font-bold text-orange-600" data-sd-id="78"><span class="w-2 h-2 rounded-full bg-orange-600" data-sd-id="79"></span> Swi</span>
+                <span class="flex items-center gap-1 text-[10px] font-bold text-indigo-500" data-sd-id="80"><span class="w-2 h-2 rounded-full bg-indigo-500" data-sd-id="81"></span> Web</span>
+              </div>
+            </div>
+            <div class="relative h-[240px] flex items-center justify-center" data-sd-id="82">
+               <!-- Decorative Donut Placeholder -->
+               <div class="relative w-40 h-40 rounded-full border-[18px] border-slate-100 flex items-center justify-center" data-sd-id="83">
+                 <div class="absolute inset-0 rounded-full border-[18px] border-orange-500 border-r-transparent border-b-transparent -rotate-12" data-sd-id="84"></div>
+                 <div class="absolute inset-0 rounded-full border-[18px] border-indigo-600 border-l-transparent border-t-transparent border-b-transparent" data-sd-id="85"></div>
+                 <div class="text-center" data-sd-id="86">
+                   <div class="text-2xl font-bold font-mono-num text-slate-800" data-sd-id="87">242</div>
+                   <div class="text-[9px] font-bold uppercase text-slate-400" data-sd-id="88">Orders</div>
+                 </div>
+               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Analytics Grid Columns -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6" data-sd-id="89">
+          <!-- Left Column (General Metrics & Sales) -->
+          <div class="lg:col-span-8 space-y-6" data-sd-id="90">
+            <!-- Revenue & Channel KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-sd-id="91">
+              <div class="bg-white p-5 rounded-2xl border border-[var(--color-border)] shadow-sm relative overflow-hidden" data-sd-id="92">
+                <div class="absolute top-0 left-0 w-1 h-full bg-indigo-600" data-sd-id="93"></div>
+                <div class="text-[10px] font-bold uppercase text-slate-400 mb-1" data-sd-id="94">Total Revenue</div>
+                <div class="text-2xl font-bold font-mono-num mb-1" data-sd-id="95">₹2,84,390</div>
+                <div class="flex items-center gap-1 text-[10px] text-emerald-600 font-bold" data-sd-id="96">
+                  <iconify-icon icon="lucide:trending-up"></iconify-icon>
+                  +12.4% vs LW
+                </div>
+              </div>
+              <div class="bg-white p-5 rounded-2xl border border-[var(--color-border)] shadow-sm relative overflow-hidden" data-sd-id="97">
+                 <div class="absolute top-0 left-0 w-1 h-full bg-orange-500" data-sd-id="98"></div>
+                <div class="text-[10px] font-bold uppercase text-slate-400 mb-1" data-sd-id="99">Aggregators (Net)</div>
+                <div class="text-2xl font-bold font-mono-num mb-1" data-sd-id="100">₹1,12,040</div>
+                <div class="flex items-center gap-1 text-[10px] text-slate-400 font-bold" data-sd-id="101">
+                  40% of Daily Share
+                </div>
+              </div>
+              <div class="bg-white p-5 rounded-2xl border border-[var(--color-border)] shadow-sm relative overflow-hidden" data-sd-id="102">
+                 <div class="absolute top-0 left-0 w-1 h-full bg-teal-600" data-sd-id="103"></div>
+                <div class="text-[10px] font-bold uppercase text-slate-400 mb-1" data-sd-id="104">Payment Receipts</div>
+                <div class="text-2xl font-bold font-mono-num mb-1" data-sd-id="105">₹86,520</div>
+                <div class="flex items-center gap-1 text-[10px] text-rose-500 font-bold" data-sd-id="106">
+                   UPI Pending Check
+                </div>
+              </div>
+            </div>
+
+            <!-- Menu Performance Table -->
+            <div class="bg-white rounded-2xl border border-[var(--color-border)] overflow-hidden shadow-sm" data-sd-id="107">
+              <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between" data-sd-id="108">
+                <h3 class="text-sm font-bold text-slate-800" data-sd-id="109">Menu Engineering Insight</h3>
+                <button class="text-[10px] font-bold text-indigo-600 hover:underline" data-sd-id="110">View Full Catalog Report</button>
+              </div>
+              <div class="overflow-x-auto" data-sd-id="111">
+                <table class="w-full text-left border-collapse" data-sd-id="112">
+                  <thead class="bg-slate-50" data-sd-id="113">
+                    <tr data-sd-id="114">
+                      <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase" data-sd-id="115">Item Name</th>
+                      <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase" data-sd-id="116">Qty Sold</th>
+                      <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase" data-sd-id="117">Revenue</th>
+                      <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase text-right" data-sd-id="118">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-50" data-sd-id="119">
+                    <tr class="hover:bg-slate-50/50 transition-colors" data-sd-id="120">
+                      <td class="px-6 py-4" data-sd-id="121">
+                        <div class="flex items-center gap-3" data-sd-id="122">
+                          <div class="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-700 text-xs font-bold" data-sd-id="123">HB</div>
+                          <div data-sd-id="124">
+                            <div class="text-xs font-bold" data-sd-id="125">Hyd. Chicken Biryani</div>
+                            <div class="text-[9px] text-slate-400" data-sd-id="126">Main Course</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-6 py-4 font-mono-num text-xs font-semibold text-slate-700" data-sd-id="127">482</td>
+                      <td class="px-6 py-4 font-mono-num text-xs font-semibold text-slate-700" data-sd-id="128">₹1,34,960</td>
+                      <td class="px-6 py-4 text-right" data-sd-id="129">
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold border border-emerald-200" data-sd-id="130">STAR</span>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/50 transition-colors" data-sd-id="131">
+                      <td class="px-6 py-4" data-sd-id="132">
+                        <div class="flex items-center gap-3" data-sd-id="133">
+                          <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700 text-xs font-bold" data-sd-id="134">BM</div>
+                          <div data-sd-id="135">
+                            <div class="text-xs font-bold" data-sd-id="136">Butter Masala Paneer</div>
+                            <div class="text-[9px] text-slate-400" data-sd-id="137">Vegetarian</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-6 py-4 font-mono-num text-xs font-semibold text-slate-700" data-sd-id="138">215</td>
+                      <td class="px-6 py-4 font-mono-num text-xs font-semibold text-slate-700" data-sd-id="139">₹60,200</td>
+                      <td class="px-6 py-4 text-right" data-sd-id="140">
+                        <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[9px] font-bold border border-blue-200" data-sd-id="141">PLOW</span>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/50 transition-colors" data-sd-id="142">
+                      <td class="px-6 py-4" data-sd-id="143">
+                        <div class="flex items-center gap-3" data-sd-id="144">
+                          <div class="w-8 h-8 rounded-lg bg-rose-100 flex items-center justify-center text-rose-700 text-xs font-bold" data-sd-id="145">GT</div>
+                          <div data-sd-id="146">
+                            <div class="text-xs font-bold" data-sd-id="147">Green Tea Lemonade</div>
+                            <div class="text-[9px] text-slate-400" data-sd-id="148">Beverage</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-6 py-4 font-mono-num text-xs font-semibold text-slate-700" data-sd-id="149">84</td>
+                      <td class="px-6 py-4 font-mono-num text-xs font-semibold text-slate-700" data-sd-id="150">₹12,600</td>
+                      <td class="px-6 py-4 text-right" data-sd-id="151">
+                        <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-bold border border-rose-200" data-sd-id="152">PUZZLE</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-between items-center" data-sd-id="153">
+                <p class="text-[10px] text-slate-400" data-sd-id="154">Showing 3 of 124 Items</p>
+                <div class="flex gap-1" data-sd-id="155">
+                  <button class="p-1 text-slate-400 hover:text-slate-600" data-sd-id="156"><iconify-icon icon="lucide:chevron-left"></iconify-icon></button>
+                  <button class="p-1 text-slate-600 hover:text-slate-800" data-sd-id="157"><iconify-icon icon="lucide:chevron-right"></iconify-icon></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent Orders Empty State & Placeholder -->
+            <div class="bg-white rounded-2xl border border-[var(--color-border)] p-12 flex flex-col items-center text-center shadow-sm" data-sd-id="158">
+              <div class="w-16 h-16 rounded-full bg-indigo-50 flex items-center justify-center mb-4" data-sd-id="159">
+                 <iconify-icon icon="lucide:file-search" class="text-3xl text-indigo-600"></iconify-icon>
+              </div>
+              <h4 class="text-sm font-bold text-slate-800" data-sd-id="160">No Pending Disputes Found</h4>
+              <p class="text-xs text-slate-400 max-w-[280px] mt-2" data-sd-id="161">All online aggregator orders have been successfully synced and reconciled with the POS journal.</p>
+              <button class="mt-6 px-4 py-2 bg-slate-900 text-white text-[11px] font-bold rounded-lg hover:bg-black transition-all" data-sd-id="162">Sync History</button>
+            </div>
+          </div>
+
+          <!-- Right Column (Customers, Expenses & QR) -->
+          <div class="lg:col-span-4 space-y-6" data-sd-id="163">
+            <!-- QR Card -->
+            <div class="bg-indigo-900 rounded-2xl p-6 text-white relative overflow-hidden shadow-lg" data-sd-id="164">
+              <div class="relative z-10" data-sd-id="165">
+                <div class="flex items-center gap-2 mb-4" data-sd-id="166">
+                  <iconify-icon icon="lucide:qr-code" class="text-xl text-emerald-400"></iconify-icon>
+                  <span class="text-[10px] font-bold uppercase tracking-widest" data-sd-id="167">Table QR Engine</span>
+                </div>
+                <h4 class="text-lg font-bold mb-2" data-sd-id="168">Unified Payment QR</h4>
+                <p class="text-xs text-indigo-200 mb-6" data-sd-id="169">Generate dynamic QR for Table 12 with auto-reconcile on Scan &amp; Pay.</p>
+                <div class="flex gap-2" data-sd-id="170">
+                  <button class="flex-1 bg-white text-indigo-900 text-[11px] font-bold py-2 rounded-lg" data-sd-id="171">Download All</button>
+                  <button class="w-10 h-10 flex items-center justify-center bg-indigo-800 rounded-lg hover:bg-indigo-700" data-sd-id="172">
+                    <iconify-icon icon="lucide:external-link"></iconify-icon>
+                  </button>
+                </div>
+              </div>
+              <!-- Decorative Background -->
+              <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-indigo-800 rounded-full opacity-50 blur-2xl" data-sd-id="173"></div>
+            </div>
+
+            <!-- Top Customers -->
+            <div class="bg-white rounded-2xl border border-[var(--color-border)] shadow-sm" data-sd-id="174">
+              <div class="px-5 py-4 border-b border-slate-100" data-sd-id="175">
+                <h3 class="text-sm font-bold text-slate-800" data-sd-id="176">Top Loyalty Guests</h3>
+              </div>
+              <div class="p-3 space-y-2" data-sd-id="177">
+                <div class="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-all" data-sd-id="178">
+                   <div class="flex items-center gap-3" data-sd-id="179">
+                     <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-600" data-sd-id="180">AR</div>
+                     <div data-sd-id="181">
+                       <div class="text-xs font-bold" data-sd-id="182">Amit Rahane</div>
+                       <div class="text-[9px] text-slate-400" data-sd-id="183">14 Orders • ₹12.4k</div>
+                     </div>
+                   </div>
+                   <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full" data-sd-id="184">Platinum</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-all" data-sd-id="185">
+                   <div class="flex items-center gap-3" data-sd-id="186">
+                     <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-600" data-sd-id="187">SM</div>
+                     <div data-sd-id="188">
+                       <div class="text-xs font-bold" data-sd-id="189">Sneha Mehta</div>
+                       <div class="text-[9px] text-slate-400" data-sd-id="190">9 Orders • ₹8.2k</div>
+                     </div>
+                   </div>
+                   <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full" data-sd-id="191">Gold</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-all" data-sd-id="192">
+                   <div class="flex items-center gap-3" data-sd-id="193">
+                     <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-600" data-sd-id="194">VP</div>
+                     <div data-sd-id="195">
+                       <div class="text-xs font-bold" data-sd-id="196">Vikram Patil</div>
+                       <div class="text-[9px] text-slate-400" data-sd-id="197">6 Orders • ₹5.1k</div>
+                     </div>
+                   </div>
+                   <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full" data-sd-id="198">Silver</span>
+                </div>
+              </div>
+              <div class="p-4 border-t border-slate-100" data-sd-id="199">
+                <button class="w-full text-center text-[11px] font-bold text-slate-500 hover:text-slate-800" data-sd-id="200">Export CRM Database</button>
+              </div>
+            </div>
+
+            <!-- Expenses Donut (Compact) -->
+            <div class="bg-white rounded-2xl border border-[var(--color-border)] p-5 shadow-sm" data-sd-id="201">
+               <h3 class="text-sm font-bold text-slate-800 mb-4" data-sd-id="202">Outflow Distribution</h3>
+               <div class="flex items-center gap-6" data-sd-id="203">
+                 <div class="w-24 h-24 rounded-full border-[10px] border-slate-50 border-t-rose-500 border-r-rose-500 border-l-slate-200 flex-shrink-0" data-sd-id="204">
+                   <div class="w-full h-full rounded-full flex items-center justify-center text-[10px] font-bold text-slate-600" data-sd-id="205">45%</div>
+                 </div>
+                 <div class="space-y-2" data-sd-id="206">
+                   <div class="flex items-center gap-2" data-sd-id="207">
+                     <span class="w-2 h-2 rounded-full bg-rose-500" data-sd-id="208"></span>
+                     <span class="text-[10px] font-bold text-slate-600" data-sd-id="209">COGS: 45%</span>
+                   </div>
+                   <div class="flex items-center gap-2" data-sd-id="210">
+                     <span class="w-2 h-2 rounded-full bg-slate-200" data-sd-id="211"></span>
+                     <span class="text-[10px] font-bold text-slate-600" data-sd-id="212">Staff: 30%</span>
+                   </div>
+                   <div class="flex items-center gap-2" data-sd-id="213">
+                     <span class="w-2 h-2 rounded-full bg-indigo-200" data-sd-id="214"></span>
+                     <span class="text-[10px] font-bold text-slate-600" data-sd-id="215">Rent: 15%</span>
+                   </div>
+                   <div class="flex items-center gap-2 text-rose-600 font-bold mt-2" data-sd-id="216">
+                     <iconify-icon icon="lucide:alert-circle"></iconify-icon>
+                     <span class="text-[9px] uppercase tracking-wide" data-sd-id="217">Over Budget</span>
+                   </div>
+                 </div>
+               </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+</body></html>

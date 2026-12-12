@@ -97,6 +97,7 @@ export interface ItemVariation {
   pricePos: number; // in rupees
   priceOnline: number;
   isDefault?: boolean;
+  isActive?: boolean;
 }
 
 export interface AddonOption {

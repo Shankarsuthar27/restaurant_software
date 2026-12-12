@@ -1,5 +1,6 @@
 import { MenuHeadTable } from '../components/MenuHeadTable';
 import { BulkItemUpload } from '../components/BulkItemUpload';
+import { ItemVariationSection } from '../components/ItemVariationSection';
 import React, { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useHospitality } from '../store/HospitalityStore';
@@ -7,7 +8,7 @@ import { prepareMenuImage } from '../firebase/menuImages';
 import type { DietType, MenuItem, TaxType } from '../types';
 import { Badge, Button, Card, DietDot, Input, Modal, Select } from '../components/ui';
 
-type MenuTab = 'items' | 'categories' | 'tables' | 'taxes' | 'discounts';
+type MenuTab = 'items' | 'variations' | 'categories' | 'tables' | 'taxes' | 'discounts';
 
 export const MenuManagementScreen: React.FC = () => {
   const { state, saveMenuItem, saveTaxRule, saveDiscountRule, saveTable } = useHospitality();
@@ -98,6 +99,7 @@ export const MenuManagementScreen: React.FC = () => {
       <div className="flex flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-2">
         {[
           { id: 'items', label: `Items (${state.menuItems.length})` },
+          { id: 'variations', label: 'Item Variation' },
           { id: 'categories', label: `Categories (${state.menuHeads.length})` },
           { id: 'tables', label: `Tables & Areas (${state.tables.filter((t) => t.isActive).length})` },
           { id: 'taxes', label: `Tax Rules (${state.taxRules.length})` },
@@ -213,6 +215,7 @@ export const MenuManagementScreen: React.FC = () => {
       )}
 
       {/* CATEGORIES TAB (S18) */}
+      {tab === 'variations' && <ItemVariationSection />}
       {tab === 'categories' && <MenuHeadTable />}
 
       {/* TABLES & AREAS TAB */}

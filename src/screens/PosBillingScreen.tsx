@@ -168,7 +168,7 @@ export const PosBillingScreen: React.FC = () => {
     }
     if (item.variations?.length || item.addonGroupIds?.length) {
       setVariationItem(item);
-      setChosenVarId(item.variations?.find((variation) => variation.isDefault)?.id || item.variations?.[0]?.id || '');
+      setChosenVarId(item.variations?.find((variation) => variation.isActive !== false && variation.isDefault)?.id || item.variations?.find(variation => variation.isActive !== false)?.id || '');
       setChosenAddons([]);
       setItemNote('');
       return;
@@ -187,7 +187,8 @@ export const PosBillingScreen: React.FC = () => {
 
   const confirmVariation = () => {
     if (!variationItem) return;
-    const chosenVariation = variationItem.variations?.find((variation) => variation.id === chosenVarId);
+    const chosenVariation = variationItem.variations?.find((variation) => variation.id === chosenVarId && variation.isActive !== false);
+    if (variationItem.variations?.length && !chosenVariation) { notify('Choose an active variation.', 'warning'); return; }
     const addons = state.addonGroups
       .flatMap((group) => group.options)
       .filter((option) => chosenAddons.includes(option.id))
@@ -220,7 +221,8 @@ export const PosBillingScreen: React.FC = () => {
       return;
     }
     const quantity = Math.max(1, Number.parseInt(quantityText || '1', 10) || 1);
-    const variation = item.variations?.find((entry) => entry.isDefault) || item.variations?.[0];
+    const variation = item.variations?.find((entry) => entry.isActive !== false && entry.isDefault) || item.variations?.find(entry => entry.isActive !== false);
+    if (item.variations?.length && !variation) { notify('No active variation is available.', 'warning'); return; }
     addItemToOrder(ensureOrder(), {
       menuItemId: item.id,
       itemName: item.itemName,
@@ -554,7 +556,7 @@ export const PosBillingScreen: React.FC = () => {
 
       <Modal open={Boolean(variationItem)} onClose={() => setVariationItem(null)} title={variationItem?.itemName || 'Customize'} size="sm">
         {variationItem && <div className="space-y-3">
-          {variationItem.variations?.map((variation) => <button key={variation.id} type="button" onClick={() => setChosenVarId(variation.id)} className={`w-full rounded-lg border p-2.5 text-left text-xs font-semibold ${chosenVarId === variation.id ? 'border-[#2B3377] bg-indigo-50' : ''}`}>{variation.name} • ₹{variation.pricePos}</button>)}
+          {variationItem.variations?.filter(variation => variation.isActive !== false).map((variation) => <button key={variation.id} type="button" onClick={() => setChosenVarId(variation.id)} className={`w-full rounded-lg border p-2.5 text-left text-xs font-semibold ${chosenVarId === variation.id ? 'border-[#2B3377] bg-indigo-50' : ''}`}>{variation.name} • ₹{variation.pricePos}</button>)}
           {variationItem.addonGroupIds?.flatMap((groupId) => state.addonGroups.find((group) => group.id === groupId)?.options || []).map((option) => <label key={option.id} className="flex items-center justify-between text-xs"><span><input type="checkbox" checked={chosenAddons.includes(option.id)} onChange={(event) => setChosenAddons((values) => event.target.checked ? [...values, option.id] : values.filter((value) => value !== option.id))} /> {option.name}</span><span>₹{option.price}</span></label>)}
           <Input label="Kitchen note" value={itemNote} onChange={(event) => setItemNote(event.target.value)} />
           <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setVariationItem(null)}>Cancel</Button><Button onClick={confirmVariation}>Add to Order</Button></div>
@@ -574,3 +576,4 @@ export const PosBillingScreen: React.FC = () => {
     </div>
   );
 };
+

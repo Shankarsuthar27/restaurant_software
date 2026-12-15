@@ -107,14 +107,16 @@ export function calculateOrderTotals(params: {
   const preRound = Math.max(0, afterDiscount + adjustedTax + extras - Math.max(0, params.loyaltyRedeemedAmount));
   const roundedTotal = Math.round(preRound);
   const roundOff = Number((roundedTotal - preRound).toFixed(2));
+  // Split the recorded GST in paise so an odd paisa is only counted once.
+  const taxPaise = Math.round(Number(adjustedTax.toFixed(2)) * 100);
 
   return {
     subTotal: Number(rawSubTotal.toFixed(2)),
     discountAmount: Number(discountAmount.toFixed(2)),
     serviceChargeAmount: Number(serviceChargeAmount.toFixed(2)),
-    taxAmount: Number(adjustedTax.toFixed(2)),
-    cgstAmount: Number((adjustedTax / 2).toFixed(2)),
-    sgstAmount: Number((adjustedTax / 2).toFixed(2)),
+    taxAmount: taxPaise / 100,
+    cgstAmount: Math.ceil(taxPaise / 2) / 100,
+    sgstAmount: Math.floor(taxPaise / 2) / 100,
     roundOff,
     total: roundedTotal,
   };
@@ -122,11 +124,11 @@ export function calculateOrderTotals(params: {
 
 export function downloadCSV(filename: string, headers: string[], rows: (string | number | boolean | undefined)[][]) {
   const escapeCell = (v: string | number | boolean | undefined) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    const s = typeof v === 'string' && /^\s*[=+@-]/.test(v) ? `'${v}` : String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

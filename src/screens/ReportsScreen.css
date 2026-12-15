@@ -1,0 +1,161 @@
+.ledger-summary, .ledger-panel {
+  overflow: hidden;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
+}
+
+.ledger-summary > div + div { border-left: 1px solid var(--color-border); }
+
+.ledger-tabs {
+  display: flex;
+  padding: 0 18px;
+  gap: 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ledger-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #475569;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  padding: 15px 3px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ledger-tabs button:is(:hover, [aria-pressed=true]) { color: var(--color-accent); }
+.ledger-tabs button[aria-pressed=true] { border-color: var(--color-accent); }
+.ledger-count {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 12px;
+  font-size: 11px;
+  background: var(--color-surface-subtle);
+}
+.ledger-tabs [aria-pressed=true] .ledger-count { background: #e0ecff; }
+
+.ledger-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 20px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.ledger-filters :is(input, select), .ledger-payment {
+  height: 36px;
+  background: white;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+.ledger-panel :is(button, select, input):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-table :is(th, td) {
+  border-top: 1px solid #e5eaf1;
+  padding: 14px clamp(6px, 1vw, 20px);
+}
+
+.ledger-table th {
+  background: #f7f9fc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  padding-block: 11px;
+  white-space: nowrap;
+}
+
+.ledger-table td { overflow-wrap: anywhere; }
+.ledger-table :is(th, td):first-child { padding-left: 20px; }
+.ledger-table :is(th, td):last-child { padding-right: 20px; }
+.ledger-table tbody tr:hover { background: #f8fbff; }
+.ledger-caption { margin-top: 3px; color: #64748b; font-size: 12px; }
+
+.ledger-payment {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+  height: auto;
+  min-height: 31px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #334155;
+  border-color: #dce1ea;
+  cursor: pointer;
+}
+.ledger-payment span { flex: 1; text-align: left; }
+.ledger-payment svg { flex-shrink: 0; }
+.ledger-payment:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+@media (max-width: 1023px) {
+  .ledger-table, .ledger-table tbody { display: block; }
+  .ledger-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .ledger-table tbody {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+    padding: 0 12px 12px;
+  }
+  .ledger-table tr {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+  }
+  .ledger-table tr td:nth-child(n) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    text-align: right;
+    border: none;
+  }
+  .ledger-table tr td::before {
+    content: attr(data-label);
+    text-align: left;
+    font-size: 12px;
+    color: #64748b;
+    flex-shrink: 0;
+  }
+  .ledger-table tr td:last-child {
+    border-top: 1px solid var(--color-border);
+    padding-top: 8px;
+    margin-top: 6px;
+  }
+}
+
+@media (max-width: 767px) {
+  .ledger-summary > div:nth-child(3) { border-left: none; }
+  .ledger-summary > div:nth-child(n+3) { border-top: 1px solid var(--color-border); }
+}
+
+@media (max-width: 639px) {
+  .ledger-tabs { padding: 0 10px; gap: 4px; justify-content: space-between; }
+  .ledger-tabs button { gap: 4px; font-size: 12px; }
+  .ledger-filters { gap: 8px; padding: 12px; }
+  .ledger-filters > :is(label, select):not(:first-child) { flex: 1; min-width: 0; padding-right: 0; }
+  .ledger-filters select { font-size: 12px; }
+}

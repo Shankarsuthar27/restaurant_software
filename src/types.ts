@@ -205,6 +205,19 @@ export interface PaymentEntry {
   paidAt: string;
 }
 
+export type BillEvent = {
+  at: string;
+  staffId: string;
+  staffName: string;
+  total: number;
+  cgst: number;
+  sgst: number;
+} & (
+  | { kind: 'issued' | 'settled' | 'complimentary' }
+  | { kind: 'payment'; paymentId: string; amount: number; from: PaymentMethod; to: PaymentMethod }
+  | { kind: 'void'; previousStatus: OrderStatus; reason: string }
+);
+
 export interface Order {
   id: string;
   billNo?: string;
@@ -243,6 +256,7 @@ export interface Order {
   creditDue: number;
   cashReturn: number;
   payments: PaymentEntry[];
+  billHistory?: BillEvent[];
   ebillSent: boolean;
   cancelReason?: string;
   createdAt: string;

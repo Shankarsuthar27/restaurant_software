@@ -20,6 +20,7 @@ export const PrintModal: React.FC = () => {
       <div id="printable-document" className={`mx-auto bg-white border border-dashed border-[var(--color-border-input)] p-3.5 font-mono text-black leading-snug ${thermalClass}`}>
         <div className="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
           <div className="font-bold text-sm uppercase">{kot.isNcKot ? 'NC KOT (NO CHARGE)' : 'KITCHEN ORDER TICKET'}</div>
+          {kot.status === 'cancelled' && <div className="font-bold text-base">CANCELLED</div>}
           <div className="text-[11px]">{property.name}</div>
           <div className="mt-1 font-semibold">
             {kot.kotNo} • {kot.tableLabel}
@@ -103,6 +104,7 @@ export const PrintModal: React.FC = () => {
               GSTIN: {property.gstin} | FSSAI: {property.fssaiNo}
             </div>
             <div className="mt-1.5 font-semibold">TAX INVOICE #{order.billNo || 'PROFORMA'}</div>
+            {order.status === 'cancelled' && <div className="font-bold text-base">VOID</div>}
           </div>
           <div className="flex justify-between text-[11px] mb-2">
             <span>

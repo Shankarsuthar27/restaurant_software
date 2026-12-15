@@ -1,378 +1,282 @@
-import React, { useState } from 'react';
-import { Download, Plus, Printer, Search, Trash2 } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import {
+  Banknote, CalendarClock, CalendarDays, ChefHat, ChevronLeft, ChevronRight, CircleCheck,
+  CircleSlash, Clock3, CreditCard, Download, History, IndianRupee, Pencil, Plus, Printer,
+  ReceiptText, Search, Smartphone, Utensils, Wallet, X, type LucideIcon,
+} from 'lucide-react';
 import { useHospitality } from '../store/HospitalityStore';
-import type { PaymentMethod } from '../types';
-import { Badge, Button, Card, Input, Modal, Select } from '../components/ui';
-import { addDaysISO, downloadCSV, formatDisplayDate, formatShortINR, todayISO } from '../utils/format';
+import type { AdvanceOrder, KotTicket, Order } from '../types';
+import { Button } from '../components/ui';
+import { AdvanceDialog, BillDialog, type BillAction } from '../components/LedgerDialogs';
+import { addDaysISO, downloadCSV, formatDisplayDate, formatShortINR as money, todayISO } from '../utils/format';
+import { billDate, gstExport, paymentLabel } from '../utils/ledger';
+import './ReportsScreen.css';
 
-type ReportTab = 'bills' | 'kots' | 'advance';
-
-const paymentLabel = (paymentMethods: PaymentMethod[]) => {
-  if (paymentMethods.length === 0) return '—';
-  return paymentMethods
-    .map((method) => method.replace('_', ' ').toUpperCase())
-    .join(' + ');
+const tabs = [
+  { key: 'orders', label: 'Bill Listing', short: 'Bills', icon: ReceiptText, search: 'Search bill no., customer, table or payment' },
+  { key: 'kots', label: 'KOT Listing', short: 'KOTs', icon: ChefHat, search: 'Search KOT no., customer, table or item' },
+  { key: 'advanceOrders', label: 'Advance Orders', short: 'Advance', icon: CalendarClock, search: 'Search order no., customer, phone or notes' },
+] as const;
+type Tab = typeof tabs[number]['key'];
+const statuses = {
+  orders: ['complete', 'pending_tender', 'running', 'complimentary', 'cancelled'],
+  kots: ['running', 'preparing', 'ready', 'pending_for_bill', 'complete', 'cancelled'],
+  advanceOrders: ['scheduled', 'preparing', 'completed', 'cancelled'],
 };
+const statusLabels: Record<string, string> = {
+  complete: 'Completed', completed: 'Completed', pending_tender: 'Pending Tender', running: 'Running',
+  complimentary: 'Complimentary', cancelled: 'Cancelled', preparing: 'Preparing', ready: 'Ready',
+  pending_for_bill: 'Pending Bill', scheduled: 'Scheduled',
+};
+const emptyFilter = { query: '', status: '', period: '', start: '', end: '', page: 1 };
+const pageSize = 25;
+const dateTime = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const localDate = new Intl.DateTimeFormat('sv-SE');
+function displayTime(value: string) {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? dateTime.format(time) : '—';
+}
+const humanize = (value: string) => value.replaceAll('_', ' ');
 
-export const ReportsScreen: React.FC = () => {
-  const { state, setPrintDoc, voidBill, updateBillPaymentMethod, addAdvanceOrder } = useHospitality();
-  const [tab, setTab] = useState<ReportTab>('bills');
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+function Status({ value }: { value: string }) {
+  const tone = {
+    complete: 'bg-emerald-50 text-emerald-800', completed: 'bg-emerald-50 text-emerald-800',
+    ready: 'bg-teal-50 text-teal-800', cancelled: 'bg-red-50 text-red-700',
+    pending_tender: 'bg-amber-50 text-amber-800', pending_for_bill: 'bg-amber-50 text-amber-800',
+    complimentary: 'bg-violet-50 text-violet-800',
+  }[value] || 'bg-blue-50 text-blue-700';
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}>
+    <span className="size-1.5 rounded-full bg-current" />{statusLabels[value]}
+  </span>;
+}
 
-  // Void Modal
-  const [voidTargetId, setVoidTargetId] = useState<string | null>(null);
-  const [voidReason, setVoidReason] = useState('Customer requested cancellation');
+function Summary({ stats }: { stats: [string, string | number, LucideIcon][] }) {
+  const colors = ['bg-blue-50 text-blue-700', 'bg-teal-50 text-teal-700', 'bg-amber-50 text-amber-700', 'bg-violet-50 text-violet-700'];
+  return <div className="ledger-summary grid grid-cols-2 md:grid-cols-4">
+    {stats.map(([name, value, Icon], index) => (
+      <div key={name} className="flex items-center gap-3 px-3 py-3 sm:px-5 sm:py-4">
+        <span className={`hidden sm:grid shrink-0 size-10 place-items-center rounded-xl ${colors[index]}`}><Icon size={20} /></span>
+        <div className="min-w-0">
+          <div className="text-xs text-slate-600 font-medium">{name}</div>
+          <div className="mt-1 font-bold text-lg lg:text-xl tabular-nums tracking-tight break-words">{value}</div>
+        </div>
+      </div>
+    ))}
+  </div>;
+}
 
-  // New Advance Order Modal (S23)
-  const [advModal, setAdvModal] = useState(false);
-  const [advName, setAdvName] = useState('');
-  const [advPhone, setAdvPhone] = useState('');
-  const [advDate, setAdvDate] = useState(addDaysISO(todayISO(), 1));
-  const [advTime, setAdvTime] = useState('19:00');
-  const [advNet, setAdvNet] = useState('5000');
-  const [advPaid, setAdvPaid] = useState('1500');
-  const [advNotes, setAdvNotes] = useState('');
+function Location({ item }: { item: KotTicket | Order }) {
+  const type = humanize(item.orderType);
+  return <div className="capitalize">{type}
+    {item.tableLabel && humanize(item.tableLabel).toLowerCase() !== type &&
+      <div className="text-slate-500 text-xs mt-1 normal-case">{item.tableLabel}</div>}
+  </div>;
+}
 
-  const filteredBills = state.orders.filter((o) => {
-    if (statusFilter !== 'all' && o.status !== statusFilter) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return (
-        (o.billNo || '').toLowerCase().includes(q) ||
-        (o.customerName || '').toLowerCase().includes(q) ||
-        (o.tableLabel || '').toLowerCase().includes(q)
-      );
+function Action({ label, icon: Icon, onClick, danger }: { label: string; icon: LucideIcon; onClick: () => void; danger?: boolean }) {
+  return <button type="button" title={label} aria-label={label} onClick={onClick}
+    className={`inline-grid size-8 place-items-center rounded-lg cursor-pointer ${danger ? 'text-red-600 hover:bg-red-50' : 'text-slate-600 hover:text-blue-800 hover:bg-blue-50'}`}>
+    <Icon size={16} />
+  </button>;
+}
+
+type Column<T> = [label: string, render: (item: T) => ReactNode, align?: 'right'];
+function LedgerTable<T extends { id: string }>({ label, columns, rows }: { label: string; columns: Column<T>[]; rows: T[] }) {
+  return <div className="overflow-x-auto"><table className="ledger-table" aria-label={label}>
+    <thead><tr>{columns.map(([title, , align]) =>
+      <th key={title} scope="col" style={{ textAlign: align }}>{title}</th>)}</tr></thead>
+    <tbody>{rows.map(row => <tr key={row.id}>{columns.map(([title, render, align]) =>
+      <td key={title} data-label={title} className={align && 'text-right whitespace-nowrap'}><div>{render(row)}</div></td>)}</tr>)}</tbody>
+  </table></div>;
+}
+
+export function ReportsScreen() {
+  const { state, setPrintDoc } = useHospitality();
+  const [tab, setTab] = useState<Tab>('orders');
+  const [filters, setFilters] = useState({ orders: emptyFilter, kots: emptyFilter, advanceOrders: emptyFilter });
+  const [dialog, setDialog] = useState<{ id: string; action: BillAction } | null>(null);
+  const [advanceOpen, setAdvanceOpen] = useState(false);
+  const selected = state.orders.find(o => o.id === dialog?.id);
+  const current = tabs.find(t => t.key === tab)!;
+  const filter = filters[tab];
+  const change = (patch: Partial<typeof filter>) => setFilters(prev => ({
+    ...prev, [tab]: { ...prev[tab], page: 1, ...patch },
+  }));
+  const query = filter.query.trim().toLowerCase();
+  const filtered = Boolean(filter.query || filter.status || filter.period);
+  const today = todayISO();
+  const [from, to] = ({
+    today: [today, today], yesterday: [addDaysISO(today, -1), addDaysISO(today, -1)],
+    week: [addDaysISO(today, -6), today], month: [today.slice(0, 7) + '-01', today],
+    custom: [filter.start, filter.end],
+  })[filter.period] ?? ['', ''];
+  const invalidRange = Boolean(from && to && from > to);
+  const matches = (status: string, date: string, fields: (string | undefined)[]) => {
+    if (filter.status && filter.status !== status) return false;
+    if (from || to) {
+      if (!Number.isFinite(Date.parse(date))) return false;
+      const day = date.length === 10 ? date : localDate.format(new Date(date));
+      if ((from && day < from) || (to && day > to)) return false;
     }
-    return true;
-  });
-
-  const exportBillsCSV = () => {
-    downloadCSV(
-      `hospitflow-bills-${todayISO()}.csv`,
-      ['Bill No', 'Order Type', 'Table', 'Customer', 'Sub Total', 'CGST', 'SGST', 'Discount', 'Total', 'Payment Mode', 'Status'],
-      filteredBills.map((b) => [
-        b.billNo || 'Draft',
-        b.orderType,
-        b.tableLabel || '',
-        b.customerName || '',
-        b.subTotal,
-        b.cgstAmount,
-        b.sgstAmount,
-        b.discountAmount,
-        b.total,
-        paymentLabel(b.payments.map((payment) => payment.method)),
-        b.status,
-      ])
-    );
+    return !query || fields.some(field => field?.toLowerCase().includes(query));
   };
+
+  const bills = tab !== 'orders' ? [] : state.orders.filter(o => matches(o.status, billDate(o), [
+    o.billNo || 'Draft', o.customerName || 'Walk-in', o.customerPhone, o.tableLabel, humanize(o.orderType),
+    paymentLabel(o), ...o.payments.map(p => p.txnNumber),
+  ])).sort((a, b) => Date.parse(billDate(b)) - Date.parse(billDate(a)));
+  const kots = tab !== 'kots' ? [] : state.kots.filter(k => matches(k.status, k.createdAt, [
+    k.kotNo, k.customerName || 'Walk-in', k.customerPhone, k.tableLabel, humanize(k.orderType), ...k.items.map(i => i.itemName),
+  ])).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const advance = tab !== 'advanceOrders' ? [] : state.advanceOrders.filter(a => matches(a.status, a.deliveryDate, [
+    a.orderNo, a.customerName, a.phone, a.notes, humanize(a.orderType),
+  ])).sort((a, b) => (a.deliveryDate + a.deliveryTime).localeCompare(b.deliveryDate + b.deliveryTime));
+  const count = bills.length + kots.length + advance.length;
+  const pageCount = Math.max(1, Math.ceil(count / pageSize));
+  const page = Math.min(filter.page, pageCount);
+  const start = (page - 1) * pageSize;
+  const end = Math.min(start + pageSize, count);
+  const completed = bills.filter(b => b.status === 'complete');
+  const booked = advance.filter(a => a.status !== 'cancelled');
+  const due = (a: AdvanceOrder) => Math.max(0, a.netAmount - a.advancePaid);
+  const exportBills = () => {
+    const { headers, rows } = gstExport(bills, state.property.gstin);
+    downloadCSV(`hospitflow-bills-${today}.csv`, headers, rows);
+  };
+
+  const billColumns: Column<Order>[] = [
+    ['Bill No', b => <>
+      <button type="button" className="font-bold text-blue-900 cursor-pointer hover:underline" onClick={() => setDialog({ action: 'history', id: b.id })}>{b.billNo || 'Draft'}</button>
+      <div className="ledger-caption">{displayTime(billDate(b))}</div>
+    </>],
+    ['Type / Table', b => <Location item={b} />],
+    ['Customer', b => b.customerName || 'Walk-in'],
+    ['Payment Mode', b => {
+      if (b.status !== 'complete' || !b.payments.length) return paymentLabel(b);
+      const Icon = ({ cash: Banknote, upi: Smartphone, card: CreditCard } as Record<string, LucideIcon>)[b.payments[0].method] ?? Wallet;
+      return <button type="button" className="ledger-payment" aria-label={`Edit payment mode for ${b.billNo} · ${paymentLabel(b)}`}
+        onClick={() => setDialog({ action: 'payment', id: b.id })}>
+        <Icon size={15} /><span>{paymentLabel(b)}</span><Pencil size={12} className="text-slate-500" />
+      </button>;
+    }],
+    ['Sub Total', b => money(b.subTotal), 'right'],
+    ['GST (C+S)', b => <span className="text-slate-600" title={`CGST ${money(b.cgstAmount)} · SGST ${money(b.sgstAmount)}`}>{money(b.taxAmount)}</span>, 'right'],
+    ['Total', b => <strong>{money(b.total)}</strong>, 'right'],
+    ['Status', b => <Status value={b.status} />],
+    ['Actions', b => <div className="inline-flex">
+      <Action label={`Audit history for ${b.billNo || 'draft'}`} icon={History} onClick={() => setDialog({ action: 'history', id: b.id })} />
+      <Action label={`Print ${b.billNo || 'draft'}`} icon={Printer} onClick={() => setPrintDoc({ kind: 'bill', orderId: b.id })} />
+      {b.status !== 'cancelled' && <Action label={`Void ${b.billNo || 'draft'}`} icon={CircleSlash} danger onClick={() => setDialog({ action: 'void', id: b.id })} />}
+    </div>, 'right'],
+  ];
+  const kotColumns: Column<KotTicket>[] = [
+    ['KOT No', k => <strong>{k.kotNo}{k.isNcKot && ' · NC'}</strong>],
+    ['Type / Table', k => <Location item={k} />],
+    ['Customer', k => k.customerName || 'Walk-in'],
+    ['Items', k => <div className="max-w-sm">{k.items.map(i => `${i.qty}× ${i.itemName}${i.variationName ? ' (' + i.variationName + ')' : ''}`).join(', ')}</div>],
+    ['Status', k => <><Status value={k.status} />{k.cancelReason && <div className="ledger-caption">{k.cancelReason}</div>}</>],
+    ['Created', k => displayTime(k.createdAt)],
+    ['Actions', k => <Action label={`Print ${k.kotNo}`} icon={Printer} onClick={() => setPrintDoc({ kind: 'kot', kotId: k.id })} />, 'right'],
+  ];
+  const advanceColumns: Column<AdvanceOrder>[] = [
+    ['Order No', a => <strong>{a.orderNo}</strong>],
+    ['Type', a => <span className="capitalize">{humanize(a.orderType)}</span>],
+    ['Delivery', a => <>{formatDisplayDate(a.deliveryDate)} · {a.deliveryTime}</>],
+    ['Customer', a => <div className="max-w-sm">{a.customerName}<div className="ledger-caption">{[a.phone, a.notes].filter(Boolean).join(' · ')}</div></div>],
+    ['Net Amount', a => money(a.netAmount), 'right'],
+    ['Advance Paid', a => money(a.advancePaid), 'right'],
+    ['Due Amount', a => a.status === 'cancelled' ? '—' : <strong>{money(due(a))}</strong>, 'right'],
+    ['Status', a => <Status value={a.status} />],
+  ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-lg font-bold">Bills, KOTs & Advance Order Ledgers</h1>
-          <p className="text-xs text-[var(--color-text-muted)]">
-            Full GST audit logs including payment edits, voids, and CSV export.
-          </p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Bills, KOTs &amp; Advance Order Ledgers</h1>
+          <p className="text-sm mt-1 text-slate-600">Review GST, payment edits and voids in each bill’s audit history.</p>
         </div>
-        <div className="flex gap-2">
-          {tab === 'bills' && (
-            <Button size="sm" variant="outline" onClick={exportBillsCSV}>
-              <Download className="w-3.5 h-3.5" /> Export GST CSV
-            </Button>
-          )}
-          {tab === 'advance' && (
-            <Button size="sm" onClick={() => setAdvModal(true)}>
-              <Plus className="w-3.5 h-3.5" /> New Advance Order
-            </Button>
-          )}
-        </div>
+        {tab === 'orders' && <Button onClick={exportBills} disabled={!count} title="Export all matching bills across every page">
+          <Download size={16} /> Export GST CSV
+        </Button>}
+        {tab === 'advanceOrders' && <Button onClick={() => setAdvanceOpen(true)}><Plus size={16} /> New Advance Order</Button>}
       </div>
 
-      <div className="flex gap-1.5 border-b border-[var(--color-border)] pb-2">
-        <Button size="sm" variant={tab === 'bills' ? 'primary' : 'secondary'} onClick={() => setTab('bills')}>
-          Bill Listing ({state.orders.length})
-        </Button>
-        <Button size="sm" variant={tab === 'kots' ? 'primary' : 'secondary'} onClick={() => setTab('kots')}>
-          KOT Listing ({state.kots.length})
-        </Button>
-        <Button size="sm" variant={tab === 'advance' ? 'primary' : 'secondary'} onClick={() => setTab('advance')}>
-          Advance Orders ({state.advanceOrders.length})
-        </Button>
-      </div>
+      <Summary stats={tab === 'orders' ? [
+        ['Completed sales', money(completed.reduce((sum, b) => sum + b.total, 0)), IndianRupee],
+        ['GST on completed bills', money(completed.reduce((sum, b) => sum + b.taxAmount, 0)), ReceiptText],
+        ['Pending tender', money(bills.reduce((sum, b) => sum + (b.status === 'pending_tender' ? b.total : 0), 0)), Clock3],
+        ['Running orders', bills.filter(b => b.status === 'running').length, Utensils],
+      ] : tab === 'kots' ? [
+        ['Running', kots.filter(k => k.status === 'running').length, Utensils],
+        ['Preparing', kots.filter(k => k.status === 'preparing').length, ChefHat],
+        ['Ready', kots.filter(k => k.status === 'ready').length, Clock3],
+        ['Completed', kots.filter(k => k.status === 'complete').length, CircleCheck],
+      ] : [
+        ['Scheduled', advance.filter(a => a.status === 'scheduled').length, CalendarClock],
+        ['Net amount', money(booked.reduce((sum, a) => sum + a.netAmount, 0)), ReceiptText],
+        ['Advance paid', money(booked.reduce((sum, a) => sum + a.advancePaid, 0)), Wallet],
+        ['Balance due', money(booked.reduce((sum, a) => sum + due(a), 0)), IndianRupee],
+      ]} />
 
-      {/* Bill listing */}
-      {tab === 'bills' && (
-        <Card className="p-4 space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search bill #, customer, table, room #..."
-                className="w-full h-9 pl-8 pr-3 text-xs border border-[var(--color-border-input)] rounded-[8px]"
-              />
-            </div>
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="all">All Statuses</option>
-              <option value="complete">Completed</option>
-              <option value="pending_tender">Pending Tender</option>
-              <option value="running">Running</option>
-              <option value="complimentary">Complimentary</option>
-              <option value="cancelled">Cancelled</option>
-            </Select>
-          </div>
-
-          <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
-            <table className="w-full min-w-[1180px] text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)] whitespace-nowrap">
-                  <th className="py-2 px-2">Bill No</th>
-                  <th className="py-2 px-2">Type / Table</th>
-                  <th className="py-2 px-2">Customer</th>
-                  <th className="py-2 px-2">Payment Mode</th>
-                  <th className="py-2 px-2 text-right">Sub Total</th>
-                  <th className="py-2 px-2 text-right">GST (C+S)</th>
-                  <th className="py-2 px-2 text-right">Total</th>
-                  <th className="py-2 px-2">Status</th>
-                  <th className="py-2 px-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
-                {filteredBills.map((b) => (
-                  <tr key={b.id} className="hover:bg-[var(--color-surface)] whitespace-nowrap">
-                    <td className="py-2.5 px-2 font-bold font-mono-num">{b.billNo || 'Draft'}</td>
-                    <td className="py-2.5 px-2">
-                      <span className="capitalize">{b.orderType.replace('_', ' ')}</span> ({b.tableLabel || '—'})
-                    </td>
-                    <td className="py-2.5 px-2">{b.customerName || 'Walk-in'}</td>
-                    <td className="py-2.5 px-2">
-                      {b.status === 'complete' && b.payments.length <= 1 ? (
-                        <select
-                          value={b.payments[0]?.method || 'cash'}
-                          onChange={(e) => updateBillPaymentMethod(b.id, e.target.value as PaymentMethod)}
-                          className="h-7 px-1.5 text-[11px] border border-[var(--color-border)] rounded bg-white"
-                          aria-label="Update payment mode"
-                        >
-                          <option value="cash">CASH</option>
-                          <option value="upi">UPI</option>
-                          <option value="card">CARD</option>
-                          <option value="wallet">WALLET</option>
-                          <option value="online">ONLINE</option>
-                        </select>
-                      ) : (
-                        <span className="uppercase text-[11px] font-medium">
-                          {paymentLabel(b.payments.map((payment) => payment.method))}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-num">{formatShortINR(b.subTotal)}</td>
-                    <td className="py-2.5 px-2 text-right font-mono-num text-[var(--color-text-muted)]">
-                      {formatShortINR(b.taxAmount)}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-bold font-mono-num">{formatShortINR(b.total)}</td>
-                    <td className="py-2.5 px-2">
-                      <Badge
-                        variant={
-                          b.status === 'complete'
-                            ? 'success'
-                            : b.status === 'cancelled'
-                            ? 'danger'
-                            : b.status === 'complimentary'
-                            ? 'warning'
-                            : 'accent'
-                        }
-                      >
-                        {b.status.replace('_', ' ')}
-                      </Badge>
-                    </td>
-                    <td className="py-2.5 px-2 text-right">
-                      <div className="inline-flex gap-1">
-                        <Button size="xs" variant="outline" onClick={() => setPrintDoc({ kind: 'bill', orderId: b.id })}>
-                          <Printer className="w-3 h-3" />
-                        </Button>
-                        {b.status !== 'cancelled' && (
-                          <Button size="xs" variant="ghost" onClick={() => setVoidTargetId(b.id)} title="Void / Cancel Bill">
-                            <Trash2 className="w-3 h-3 text-[var(--color-danger)]" />
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* S21: KOT Listing */}
-      {tab === 'kots' && (
-        <Card className="p-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
-                  <th className="py-2 px-2">KOT No</th>
-                  <th className="py-2 px-2">Table / Type</th>
-                  <th className="py-2 px-2">Customer</th>
-                  <th className="py-2 px-2">Items</th>
-                  <th className="py-2 px-2">Status</th>
-                  <th className="py-2 px-2">Created</th>
-                  <th className="py-2 px-2 text-right">Print</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
-                {state.kots.map((k) => (
-                  <tr key={k.id} className="hover:bg-[var(--color-surface)]">
-                    <td className="py-2.5 px-2 font-bold font-mono-num">{k.kotNo}</td>
-                    <td className="py-2.5 px-2">
-                      <strong>{k.tableLabel}</strong> ({k.orderType.replace('_', ' ')})
-                    </td>
-                    <td className="py-2.5 px-2">{k.customerName || 'Walk-in'}</td>
-                    <td className="py-2.5 px-2">{k.items.map((i) => `${i.qty}× ${i.itemName}`).join(', ')}</td>
-                    <td className="py-2.5 px-2">
-                      <Badge
-                        variant={
-                          k.status === 'complete' ? 'success' : k.status === 'cancelled' ? 'danger' : k.status === 'ready' ? 'teal' : 'accent'
-                        }
-                      >
-                        {k.status.replace('_', ' ')}
-                      </Badge>
-                    </td>
-                    <td className="py-2.5 px-2 text-[var(--color-text-muted)]">
-                      {new Date(k.createdAt).toLocaleTimeString('en-IN')}
-                    </td>
-                    <td className="py-2.5 px-2 text-right">
-                      <Button size="xs" variant="outline" onClick={() => setPrintDoc({ kind: 'kot', kotId: k.id })}>
-                        <Printer className="w-3 h-3" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* S23: Advance Orders */}
-      {tab === 'advance' && (
-        <Card className="p-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
-                  <th className="py-2 px-2">Order No</th>
-                  <th className="py-2 px-2">Type</th>
-                  <th className="py-2 px-2">Delivery Date & Time</th>
-                  <th className="py-2 px-2">Customer</th>
-                  <th className="py-2 px-2 text-right">Net Amt</th>
-                  <th className="py-2 px-2 text-right">Adv. Paid</th>
-                  <th className="py-2 px-2 text-right">Due Amt</th>
-                  <th className="py-2 px-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
-                {state.advanceOrders.map((a) => (
-                  <tr key={a.id} className="hover:bg-[var(--color-surface)]">
-                    <td className="py-2.5 px-2 font-bold font-mono-num">{a.orderNo}</td>
-                    <td className="py-2.5 px-2 capitalize">{a.orderType.replace('_', ' ')}</td>
-                    <td className="py-2.5 px-2">
-                      {formatDisplayDate(a.deliveryDate)} • {a.deliveryTime}
-                    </td>
-                    <td className="py-2.5 px-2">
-                      <div className="font-semibold">{a.customerName}</div>
-                      <div className="text-[11px] text-[var(--color-text-muted)]">{a.phone} • {a.notes}</div>
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-num">{formatShortINR(a.netAmount)}</td>
-                    <td className="py-2.5 px-2 text-right font-mono-num text-[var(--color-success)]">
-                      {formatShortINR(a.advancePaid)}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-bold font-mono-num text-[var(--color-danger)]">
-                      {formatShortINR(Math.max(0, a.netAmount - a.advancePaid))}
-                    </td>
-                    <td className="py-2.5 px-2">
-                      <Badge variant="accent">{a.status}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* Void Bill Modal */}
-      <Modal open={Boolean(voidTargetId)} onClose={() => setVoidTargetId(null)} title="Void / Cancel Bill" subtitle="This records a cancellation in the audit trail." size="sm">
-        <div className="space-y-3">
-          <Input label="Cancellation Reason *" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} required />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setVoidTargetId(null)}>
-              Keep Bill
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                if (voidTargetId) voidBill(voidTargetId, voidReason);
-                setVoidTargetId(null);
-              }}
-            >
-              Confirm Void
-            </Button>
-          </div>
+      <section className="ledger-panel">
+        <div className="ledger-tabs" role="group" aria-label="Ledgers">
+          {tabs.map(({ key, label, short, icon: Icon }) => (
+            <button key={key} type="button" aria-pressed={key === tab} aria-label={label} onClick={() => setTab(key)}>
+              <Icon className="hidden sm:block" size={17} />
+              <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{short}</span>
+              <span className="ledger-count">{state[key].length}</span>
+            </button>
+          ))}
         </div>
-      </Modal>
 
-      {/* New Advance Order Modal */}
-      <Modal open={advModal} onClose={() => setAdvModal(false)} title="Schedule Advance / Catering Order" size="sm">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!advName.trim()) return;
-            addAdvanceOrder({
-              orderType: 'catering',
-              orderDate: todayISO(),
-              deliveryDate: advDate,
-              deliveryTime: advTime,
-              customerName: advName.trim(),
-              phone: advPhone.trim(),
-              username: 'manager@1',
-              status: 'scheduled',
-              advancePaid: Number(advPaid) || 0,
-              netAmount: Number(advNet) || 0,
-              notes: advNotes.trim(),
-            });
-            setAdvModal(false);
-            setAdvName('');
-            setAdvPhone('');
-            setAdvNotes('');
-          }}
-          className="space-y-3"
-        >
-          <Input label="Customer / Event Name *" value={advName} onChange={(e) => setAdvName(e.target.value)} required />
-          <Input label="Phone *" value={advPhone} onChange={(e) => setAdvPhone(e.target.value)} required />
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Delivery Date" type="date" value={advDate} onChange={(e) => setAdvDate(e.target.value)} />
-            <Input label="Delivery Time" type="time" value={advTime} onChange={(e) => setAdvTime(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Estimated Net Amount (₹)" type="number" value={advNet} onChange={(e) => setAdvNet(e.target.value)} />
-            <Input label="Advance Paid (₹)" type="number" value={advPaid} onChange={(e) => setAdvPaid(e.target.value)} />
-          </div>
-          <Input label="Menu / Event Notes" value={advNotes} onChange={(e) => setAdvNotes(e.target.value)} />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setAdvModal(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">Schedule Order</Button>
-          </div>
-        </form>
-      </Modal>
+        <div className="ledger-filters">
+          <label className="relative w-full sm:max-w-md sm:flex-1 sm:min-w-56">
+            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
+            <input type="search" aria-label={current.search} placeholder={current.search} value={filter.query}
+              onChange={e => change({ query: e.target.value })} className="w-full pl-9 pr-3" />
+          </label>
+          <label className="relative sm:ml-auto">
+            <CalendarDays className="absolute left-3 top-2.5 text-slate-500 pointer-events-none" size={15} />
+            <select className="w-full pl-9 pr-2" aria-label={tab === 'advanceOrders' ? 'Delivery dates' : 'Date range'}
+              value={filter.period} onChange={e => change({ period: e.target.value })}>
+              <option value="">All Dates</option><option value="today">Today</option>
+              <option value="yesterday">Yesterday</option><option value="week">Last 7 days</option>
+              <option value="month">This month</option><option value="custom">Custom range</option>
+            </select>
+          </label>
+          <select aria-label="Filter by status" className="px-3" value={filter.status} onChange={e => change({ status: e.target.value })}>
+            <option value="">All Statuses</option>
+            {statuses[tab].map(s => <option key={s} value={s}>{statusLabels[s]}</option>)}
+          </select>
+          {filtered && <Button size="sm" variant="ghost" onClick={() => change(emptyFilter)}><X size={14} /> Clear</Button>}
+          {filter.period === 'custom' && <div className="flex w-full flex-wrap gap-3 items-center justify-end">
+            <label>From <input className="px-2" type="date" max={filter.end} value={filter.start} onChange={e => change({ start: e.target.value })} /></label>
+            <label>To <input className="px-2" type="date" min={filter.start} value={filter.end} onChange={e => change({ end: e.target.value })} /></label>
+          </div>}
+        </div>
+
+        {count === 0 ? <div className="border-t border-slate-100 text-center py-14 px-4">
+          <current.icon size={30} className="mx-auto text-slate-400 mb-3" />
+          <h2 className="text-sm font-semibold">{invalidRange ? 'Start date must be on or before the end date' :
+            filtered ? 'No matching records' : tab === 'advanceOrders' ? 'No advance orders yet' : tab === 'kots' ? 'No kitchen tickets yet' : 'No bills yet'}</h2>
+          <p className="mt-1 text-sm text-slate-500">{filtered ? 'Adjust the filters or clear them to see all records.' :
+            tab === 'advanceOrders' ? 'Schedule an order to track deposits and balances here.' : 'New records will appear here as orders are placed.'}</p>
+        </div> : tab === 'orders' ? <LedgerTable label={current.label} rows={bills.slice(start, end)} columns={billColumns} /> :
+          tab === 'kots' ? <LedgerTable label={current.label} rows={kots.slice(start, end)} columns={kotColumns} /> :
+          <LedgerTable label={current.label} rows={advance.slice(start, end)} columns={advanceColumns} />}
+
+        <div className="flex justify-between items-center gap-2 border-t border-slate-200 px-4 py-3 text-xs text-slate-600">
+          <span role="status">{count ? `Showing ${start + 1}–${end} of ${count}` : '0'} {count === 1 ? 'record' : 'records'}</span>
+          {pageCount > 1 && <div className="flex items-center gap-2">
+            <Button size="xs" variant="outline" aria-label="Previous page" disabled={page === 1} onClick={() => change({ page: page - 1 })}><ChevronLeft size={14} /></Button>
+            {page} / {pageCount}
+            <Button size="xs" variant="outline" aria-label="Next page" disabled={page === pageCount} onClick={() => change({ page: page + 1 })}><ChevronRight size={14} /></Button>
+          </div>}
+        </div>
+      </section>
+      {dialog && selected && <BillDialog action={dialog.action} order={selected} onClose={() => setDialog(null)} />}
+      {advanceOpen && <AdvanceDialog onClose={() => setAdvanceOpen(false)} />}
     </div>
   );
-};
-
+}

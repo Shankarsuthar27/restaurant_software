@@ -21,6 +21,7 @@ import type {
   TaxRule,
 } from '../types';
 import { calculateOrderTotals, uid } from '../utils/format';
+import { cancelBill, correctPayment, eventDetails, paymentNames, recordBillEvent } from '../utils/ledger';
 import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import { auth, db, DEFAULT_PROPERTY_ID } from '../firebase/config';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
@@ -122,7 +123,7 @@ interface HospitalityContextValue {
     }
   ) => { ok: boolean; error?: string };
   voidBill: (orderId: string, reason: string) => void;
-  updateBillPaymentMethod: (orderId: string, method: PaymentMethod) => void;
+  updateBillPaymentMethod: (orderId: string, paymentId: string, method: PaymentMethod) => void;
 
   // Live Ops / KDS / Stock
   updateKotStatus: (kotId: string, status: KotStatus, reason?: string) => void;
@@ -899,12 +900,13 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ],
         orders: prev.orders.map((o) => {
           if (o.id !== orderId) return o;
-          return recalcOrder({
+          const billed = recalcOrder({
             ...o,
             billNo,
             status: 'pending_tender',
             items: o.items.map((i) => (i.status === 'draft' ? { ...i, status: 'kot' as const, kotId: addedKot?.id } : i)),
           });
+          return recordBillEvent(billed, { ...eventDetails(billed, currentUser), kind: 'issued' });
         }),
         tables: order.tableId
           ? prev.tables.map((t) => (t.id === order.tableId ? { ...t, status: 'pending_tender' as const } : t))
@@ -1022,7 +1024,10 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ...prev,
         billCounter: incrementBill ? prev.billCounter + 1 : prev.billCounter,
         kotCounter: nextKotCounter,
-        orders: prev.orders.map((o) => (o.id === orderId ? settledOrder : o)),
+        orders: prev.orders.map(o => o.id === orderId ? recordBillEvent(settledOrder, {
+          ...eventDetails(settledOrder, currentUser, nowISO),
+          kind: params.complimentary ? 'complimentary' : 'settled',
+        }) : o),
         kots: [
           ...(newKot ? [newKot] : []),
           ...prev.kots.map((k) => (k.orderId === orderId && k.status !== 'cancelled' ? { ...k, status: 'complete' as const } : k)),
@@ -1059,34 +1064,29 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const voidBill = useCallback(
     (orderId: string, reason: string) => {
       const order = state.orders.find((o) => o.id === orderId);
-      if (!order) return;
-      setState((prev) => ({
-        ...prev,
-        orders: prev.orders.map((o) => (o.id === orderId ? { ...o, status: 'cancelled', cancelReason: reason } : o)),
-        tables: order.tableId
-          ? prev.tables.map((t) => (t.id === order.tableId ? { ...t, status: 'available' as const } : t))
-          : prev.tables,
-      }));
+      if (!order || order.status === 'cancelled' || !reason.trim()) return;
+      setState(prev => cancelBill(prev, orderId, reason, currentUser));
+      setActiveOrderId(id => id === orderId ? null : id);
+      setTenderOrderId(id => id === orderId ? null : id);
       notify(`Bill #${order.billNo || order.id} cancelled`, 'warning');
     },
-    [state.orders, notify]
+    [state.orders, currentUser, notify]
   );
 
   const updateBillPaymentMethod = useCallback(
-    (orderId: string, method: PaymentMethod) => {
-      setState((prev) => ({
+    (orderId: string, paymentId: string, method: PaymentMethod) => {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      const corrected = correctPayment(order, paymentId, method, currentUser);
+      if (corrected === order) return;
+      setState(prev => ({
         ...prev,
-        orders: prev.orders.map((o) => {
-          if (o.id !== orderId) return o;
-          return {
-            ...o,
-            payments: [{ id: uid('pay'), method, amount: o.total, paidAt: new Date().toISOString() }],
-          };
-        }),
+        orders: prev.orders.map(o => o.id !== orderId ? o :
+          o === order ? corrected : correctPayment(o, paymentId, method, currentUser)),
       }));
-      notify(`Payment mode updated to ${method.toUpperCase()}`);
+      notify(`Payment mode updated to ${paymentNames[method]}`);
     },
-    [notify]
+    [state.orders, currentUser, notify]
   );
 
   const updateKotStatus = useCallback(

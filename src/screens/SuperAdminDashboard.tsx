@@ -133,7 +133,7 @@ export const SuperAdminDashboard: React.FC = () => {
               </span>
             </div>
             <div className="text-[11px] text-slate-400">
-              Multi-Tenant Provisioning • Firestore Project: hotel-aravali-20101
+              Multi-Tenant Restaurant Provisioning
             </div>
           </div>
         </div>

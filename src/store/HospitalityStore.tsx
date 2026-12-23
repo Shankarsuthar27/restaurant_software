@@ -932,6 +932,15 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       notify(`Bill #${billNo} generated — pending tender.`);
       if (opts?.print) {
+        if (order.qrOrderIds?.length) {
+          for (const qrId of order.qrOrderIds) {
+            void updateDoc(doc(db, 'orders', qrId), {
+              status: 'completed',
+              billNo,
+              completedAt: serverTimestamp(),
+            }).catch(() => {});
+          }
+        }
         setPrintDoc({ kind: 'bill', orderId });
       }
       return { ok: true };
@@ -1072,6 +1081,15 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       if (params.print) {
         setPrintDoc({ kind: 'bill', orderId });
+      }
+      if (order.qrOrderIds?.length) {
+        for (const qrId of order.qrOrderIds) {
+          void updateDoc(doc(db, 'orders', qrId), {
+            status: 'completed',
+            billNo,
+            completedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
       }
       return { ok: true };
     },
@@ -1531,8 +1549,10 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const nextOrders = existingOrder
           ? prev.orders.map((o) => {
               if (o.id !== existingOrder.id) return o;
+              const mergedQrIds = Array.from(new Set([...(o.qrOrderIds || []), qrOrder.id]));
               return recalcOrder({
                 ...o,
+                qrOrderIds: mergedQrIds,
                 customerName: qrOrder.customerName || o.customerName,
                 customerPhone: qrOrder.customerPhone || o.customerPhone,
                 items: [...o.items, ...stampedItems],
@@ -1541,6 +1561,7 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
           : [
               recalcOrder({
                 id: targetOrderId,
+                qrOrderIds: [qrOrder.id],
                 orderType: 'dine_in',
                 tableId: targetTable?.id,
                 tableLabel: targetTable?.tableName || `Table ${qrOrder.tableNumber}`,

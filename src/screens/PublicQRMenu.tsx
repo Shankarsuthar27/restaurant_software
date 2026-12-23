@@ -35,7 +35,8 @@ import {
 
 interface TrackedQrOrder {
   id: string;
-  status: 'pending_approval' | 'accepted' | 'preparing' | 'served' | 'cancelled';
+  status: 'pending_approval' | 'accepted' | 'preparing' | 'served' | 'completed' | 'cancelled';
+  billNo?: string;
   tableNumber: string;
   customerName?: string;
   totalAmount: number;
@@ -390,16 +391,16 @@ export const PublicQRMenu: React.FC<PublicQRMenuProps> = ({ restaurantId, tableN
       { key: 'pending_approval', label: 'Waiting for restaurant confirmation', icon: Clock },
       { key: 'accepted', label: 'Accepted & sent to kitchen', icon: ChefHat },
       { key: 'preparing', label: 'Preparing your dishes', icon: Sparkles },
-      { key: 'served', label: 'Served to your table', icon: CheckCircle2 },
+      { key: 'completed', label: 'Completed & billed', icon: CheckCircle2 },
     ];
-    const currentStepIdx =
-      trackedOrder.status === 'served'
-        ? 3
-        : trackedOrder.status === 'preparing'
-        ? 2
-        : trackedOrder.status === 'accepted'
-        ? 1
-        : 0;
+    const isCompleted = trackedOrder.status === 'completed' || trackedOrder.status === 'served';
+    const currentStepIdx = isCompleted
+      ? 3
+      : trackedOrder.status === 'preparing'
+      ? 2
+      : trackedOrder.status === 'accepted'
+      ? 1
+      : 0;
 
     return (
       <div className="px-4 space-y-4">
@@ -416,18 +417,24 @@ export const PublicQRMenu: React.FC<PublicQRMenuProps> = ({ restaurantId, tableN
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-[#8E8E93]">
-                  Table {tableNumber} Live Status
+                  Table {tableNumber} Live Status {trackedOrder.billNo ? `• ${trackedOrder.billNo}` : ''}
                 </div>
                 <h2 className="text-lg font-bold text-[#1A1A1A] capitalize mt-0.5">
                   {trackedOrder.status === 'pending_approval'
                     ? 'Waiting for Confirmation'
                     : trackedOrder.status === 'accepted'
                     ? 'Accepted by Kitchen'
+                    : isCompleted
+                    ? 'Completed'
                     : trackedOrder.status}
                 </h2>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#FFF8E1] text-[#1A1A1A] text-xs font-bold">
-                Live
+              <span
+                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                  isCompleted ? 'bg-emerald-50 text-emerald-700' : 'bg-[#FFF8E1] text-[#1A1A1A]'
+                }`}
+              >
+                {isCompleted ? 'Completed' : 'Live'}
               </span>
             </div>
 
@@ -492,7 +499,12 @@ export const PublicQRMenu: React.FC<PublicQRMenuProps> = ({ restaurantId, tableN
       <QrMenuHeader
         locationText={locationLabel}
         savedCount={savedIds.length}
-        hasActiveOrder={Boolean(trackedOrder && trackedOrder.status !== 'served' && trackedOrder.status !== 'cancelled')}
+        hasActiveOrder={Boolean(
+          trackedOrder &&
+            trackedOrder.status !== 'served' &&
+            trackedOrder.status !== 'completed' &&
+            trackedOrder.status !== 'cancelled'
+        )}
         onOpenSaved={() => {
           setBottomTab('saved');
           setShowFullMenu(false);

@@ -257,6 +257,7 @@ export interface Order {
   cashReturn: number;
   payments: PaymentEntry[];
   billHistory?: BillEvent[];
+  qrOrderIds?: string[];
   ebillSent: boolean;
   cancelReason?: string;
   createdAt: string;
@@ -378,7 +379,7 @@ export interface PendingQrOrder {
   restaurantId: string;
   tableNumber: string;
   source: 'table_qr';
-  status: 'pending_approval' | 'accepted' | 'preparing' | 'served' | 'cancelled';
+  status: 'pending_approval' | 'accepted' | 'preparing' | 'served' | 'completed' | 'cancelled';
   customerName?: string;
   customerPhone?: string;
   items: PendingQrOrderItem[];

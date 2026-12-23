@@ -1,6 +1,6 @@
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const MAX_OUTPUT_BYTES = 850 * 1024;
-const MAX_DIMENSION = 1600;
+const MAX_OUTPUT_BYTES = 420 * 1024;
+const MAX_DIMENSION = 900;
 
 function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {

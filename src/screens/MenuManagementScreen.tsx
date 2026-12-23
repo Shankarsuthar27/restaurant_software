@@ -4,9 +4,9 @@ import { ItemVariationSection } from '../components/ItemVariationSection';
 import React, { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useHospitality } from '../store/HospitalityStore';
-import { prepareMenuImage } from '../firebase/menuImages';
 import type { DietType, MenuItem, TaxType } from '../types';
 import { Badge, Button, Card, DietDot, Input, Modal, Select } from '../components/ui';
+import { ImageUploadField } from '../components/ImageUploadField';
 
 type MenuTab = 'items' | 'variations' | 'categories' | 'tables' | 'taxes' | 'discounts';
 
@@ -52,20 +52,6 @@ export const MenuManagementScreen: React.FC = () => {
       isActive: true,
     });
     setItemModal(true);
-  };
-
-  const handleImageUpload = async (file?: File) => {
-    if (!file) return;
-    setImageUploading(true);
-    setImageError('');
-    try {
-      const imageUrl = await prepareMenuImage(file);
-      setEditingItem((current) => ({ ...current, imageUrl }));
-    } catch (error) {
-      setImageError(error instanceof Error ? error.message : 'Image upload failed.');
-    } finally {
-      setImageUploading(false);
-    }
   };
 
   const handleSaveItem = (e: React.FormEvent) => {
@@ -427,28 +413,12 @@ export const MenuManagementScreen: React.FC = () => {
             value={editingItem.description || ''}
             onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
           />
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-[var(--color-text-muted)]" htmlFor="edit-food-image">
-              Food Image
-            </label>
-            <input
-              id="edit-food-image"
-              type="file"
-              accept="image/*"
-              disabled={imageUploading}
-              onChange={(event) => void handleImageUpload(event.target.files?.[0])}
-              className="block w-full text-xs file:mr-3 file:h-8 file:px-3 file:rounded-[8px] file:border-0 file:bg-[var(--color-accent)] file:text-white file:font-medium"
-            />
-            <Input
-              label="Or use an image URL"
-              type="url"
-              placeholder="https://..."
-              value={editingItem.imageUrl || ''}
-              onChange={(e) => setEditingItem({ ...editingItem, imageUrl: e.target.value })}
-            />
-            {imageUploading && <p className="text-xs text-[var(--color-text-muted)]">Uploading image...</p>}
-            {imageError && <p role="alert" className="text-xs text-[var(--color-danger)]">{imageError}</p>}
-          </div>
+          <ImageUploadField
+            id="edit-food-image"
+            label="Food Image"
+            value={editingItem.imageUrl || ''}
+            onChange={(imageUrl) => setEditingItem((current) => ({ ...current, imageUrl }))}
+          />
           <div className="flex justify-end gap-2 pt-2 border-t border-[var(--color-border)]">
             <Button variant="outline" onClick={() => setItemModal(false)}>
               Cancel

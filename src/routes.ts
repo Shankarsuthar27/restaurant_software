@@ -7,6 +7,7 @@ export const routePaths: Record<AppRoute, string> = {
   'pos-live-ops': '/live-ops',
   'pos-menu': '/menu',
   'pos-reports': '/reports',
+  'pos-tables-setup': '/tables-setup',
   'system-catalog': '/catalog',
   settings: '/settings',
   design: '/design',

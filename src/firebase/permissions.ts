@@ -67,6 +67,7 @@ const ROUTE_PERMISSION: Partial<Record<AppRoute, string>> = {
   'pos-billing': 'pos.billing',
   'pos-live-ops': 'pos.kot',
   'pos-menu': 'pos.menu',
+  'pos-tables-setup': 'pos.menu',
   'pos-reports': 'pos.reports',
   settings: 'admin.settings',
 };

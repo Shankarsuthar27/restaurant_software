@@ -6,6 +6,7 @@ import type {
   Customer,
   DiningTable,
   DiscountRule,
+  FloorArea,
   KotStatus,
   KotTicket,
   MenuHead,
@@ -138,7 +139,10 @@ interface HospitalityContextValue {
   addFloorArea: (name: string) => string;
   saveTaxRule: (rule: Partial<TaxRule> & { id?: string }) => void;
   saveDiscountRule: (rule: Partial<DiscountRule> & { id?: string }) => void;
+  saveFloorArea: (area: Partial<FloorArea> & { id?: string }) => void;
+  deleteFloorArea: (id: string) => { ok: boolean; error?: string };
   saveTable: (table: Partial<DiningTable> & { id?: string }) => void;
+  deleteTable: (id: string) => void;
   addAdvanceOrder: (adv: Omit<AdvanceOrder, 'id' | 'orderNo'>) => void;
 
   // Customers
@@ -1257,6 +1261,43 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [notify]
   );
 
+  const saveFloorArea = useCallback(
+    (area: Partial<FloorArea> & { id?: string }) => {
+      setState((prev) => {
+        if (area.id) {
+          return {
+            ...prev,
+            floorAreas: prev.floorAreas.map((a) => (a.id === area.id ? { ...a, ...area } : a)),
+          };
+        }
+        const created: FloorArea = {
+          id: uid('area'),
+          name: area.name?.trim() || `Section ${prev.floorAreas.length + 1}`,
+          sortOrder: area.sortOrder ?? prev.floorAreas.length + 1,
+        };
+        return { ...prev, floorAreas: [...prev.floorAreas, created] };
+      });
+      notify(area.id ? 'Floor area updated' : 'Floor area added');
+    },
+    [notify, setState]
+  );
+
+  const deleteFloorArea = useCallback(
+    (id: string) => {
+      const hasTables = state.tables.some((t) => t.areaId === id && t.isActive);
+      if (hasTables) {
+        return { ok: false, error: 'Remove or reassign tables in this floor area first.' };
+      }
+      setState((prev) => ({
+        ...prev,
+        floorAreas: prev.floorAreas.filter((a) => a.id !== id),
+      }));
+      notify('Floor area deleted', 'info');
+      return { ok: true };
+    },
+    [state.tables, notify, setState]
+  );
+
   const saveTable = useCallback(
     (table: Partial<DiningTable> & { id?: string }) => {
       setState((prev) => {
@@ -1265,7 +1306,7 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
         const created: DiningTable = {
           id: uid('tb'),
-          areaId: table.areaId || prev.floorAreas[0].id,
+          areaId: table.areaId || prev.floorAreas[0]?.id || '',
           tableName: table.tableName || `T${prev.tables.length + 1}`,
           pax: table.pax || 4,
           description: table.description || '',
@@ -1274,9 +1315,20 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         };
         return { ...prev, tables: [...prev.tables, created] };
       });
-      notify('Table saved');
+      notify(table.id ? 'Table updated' : 'Table added');
     },
-    [notify]
+    [notify, setState]
+  );
+
+  const deleteTable = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        tables: prev.tables.filter((t) => t.id !== id),
+      }));
+      notify('Table removed', 'info');
+    },
+    [notify, setState]
   );
 
   const addAdvanceOrder = useCallback(
@@ -1387,7 +1439,10 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         addFloorArea,
         saveTaxRule,
         saveDiscountRule,
+        saveFloorArea,
+        deleteFloorArea,
         saveTable,
+        deleteTable,
         addAdvanceOrder,
         upsertCustomer,
         savePropertySettings,

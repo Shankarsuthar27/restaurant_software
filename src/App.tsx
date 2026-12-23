@@ -13,6 +13,7 @@ import { MenuManagementScreen } from './screens/MenuManagementScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { DesignShowcaseScreen, SettingsScreen } from './screens/SettingsScreen';
 import { SystemCatalogScreen } from './screens/SystemCatalogScreen';
+import { TablesSetupScreen } from './screens/TablesSetupScreen';
 import { SuperAdminDashboard } from './screens/SuperAdminDashboard';
 
 const MainApp: React.FC = () => {
@@ -60,6 +61,8 @@ const MainApp: React.FC = () => {
         return <MenuManagementScreen />;
       case 'pos-reports':
         return <ReportsScreen />;
+      case 'pos-tables-setup':
+        return <TablesSetupScreen />;
       case 'system-catalog':
         return <SystemCatalogScreen />;
       case 'settings':

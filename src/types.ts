@@ -372,6 +372,7 @@ export type AppRoute =
   | 'pos-live-ops'
   | 'pos-menu'
   | 'pos-reports'
+  | 'pos-tables-setup'
   | 'system-catalog'
   | 'settings'
   | 'design';

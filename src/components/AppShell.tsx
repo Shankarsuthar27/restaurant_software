@@ -7,6 +7,7 @@ import {
   ClipboardList,
   FileText,
   History,
+  Layers,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
@@ -53,6 +54,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   ];
 
   const sysNav: NavItem[] = [
+    { route: 'pos-tables-setup', label: 'Tables & Floor Areas', icon: Layers },
     { route: 'system-catalog', label: 'Catalog Setup', icon: LayoutGrid },
     { route: 'settings', label: 'Settings', icon: Settings },
     { route: 'design', label: 'Design Tokens', icon: Palette },

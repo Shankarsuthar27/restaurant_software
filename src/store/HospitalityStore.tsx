@@ -16,6 +16,7 @@ import type {
   OrderType,
   PaymentEntry,
   PaymentMethod,
+  PendingQrOrder,
   PropertySettings,
   SaasTenantRecord,
   StaffUser,
@@ -23,7 +24,7 @@ import type {
 } from '../types';
 import { calculateOrderTotals, uid } from '../utils/format';
 import { cancelBill, correctPayment, eventDetails, paymentNames, recordBillEvent } from '../utils/ledger';
-import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { auth, db, DEFAULT_PROPERTY_ID } from '../firebase/config';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
 import { importRestaurantMenu, readOperations, saveOperations, watchRevision } from '../firebase/operationalStore';
@@ -148,6 +149,13 @@ interface HospitalityContextValue {
   // Customers
   upsertCustomer: (cust: Partial<Customer> & { mobile: string; name: string }) => Customer;
   savePropertySettings: (patch: Partial<PropertySettings>) => void;
+
+  // Table QR Ordering
+  pendingQrOrders: PendingQrOrder[];
+  qrPanelOpen: boolean;
+  setQrPanelOpen: (open: boolean) => void;
+  acceptQrOrder: (qrOrder: PendingQrOrder) => Promise<{ ok: boolean; error?: string }>;
+  rejectQrOrder: (qrOrderId: string, reason?: string) => Promise<void>;
 }
 
 const HospitalityContext = createContext<HospitalityContextValue | null>(null);
@@ -188,6 +196,10 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [tenderOrderId, setTenderOrderId] = useState<string | null>(null);
   const [printDoc, setPrintDoc] = useState<PrintDocument | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [pendingQrOrders, setPendingQrOrders] = useState<PendingQrOrder[]>([]);
+  const [qrPanelOpen, setQrPanelOpen] = useState<boolean>(false);
+  const knownQrOrderIds = useRef<Set<string>>(new Set());
+  const qrListenerReady = useRef<boolean>(false);
   const [propertyId, setPropertyId] = useState<string>(DEFAULT_PROPERTY_ID);
   const [superAdminMode, setSuperAdminModeState] = useState<boolean>(false);
   const setSuperAdminMode = useCallback((value: boolean) => {
@@ -197,6 +209,7 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   useEffect(() => {
     const handleLocation = () => {
+      if (window.location.pathname.startsWith('/order/')) return;
       if (currentUser && (window.location.pathname === '/login' || window.location.pathname === '/')) {
         if (currentUser.role === 'super_admin' && !writer.current) navigatePath('/super-admin', true);
         else {
@@ -1383,6 +1396,232 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setState((prev) => ({ ...prev, property: { ...prev.property, ...patch } }));
       notify('Property settings saved');
     },
+    [notify, setState]
+  );
+
+  // Real-time Firestore listener for incoming Table QR orders
+  useEffect(() => {
+    if (!currentUser || superAdminMode || window.location.pathname.startsWith('/order/')) {
+      setPendingQrOrders([]);
+      knownQrOrderIds.current.clear();
+      qrListenerReady.current = false;
+      return;
+    }
+    const q = query(
+      collection(db, 'orders'),
+      where('restaurantId', '==', propertyId),
+      where('source', '==', 'table_qr'),
+      where('status', '==', 'pending_approval')
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          ...(d.data() as Omit<PendingQrOrder, 'id'>),
+          id: d.id,
+        }));
+        if (qrListenerReady.current) {
+          const arrivals = list.filter((o) => !knownQrOrderIds.current.has(o.id));
+          if (arrivals.length > 0) {
+            try {
+              const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+              const ctx = new AudioCtx();
+              const now = ctx.currentTime;
+              [880, 1174.66].forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+                gain.gain.setValueAtTime(0.18, now + idx * 0.14);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + idx * 0.14);
+                osc.stop(now + idx * 0.14 + 0.36);
+              });
+            } catch {
+              // Ignore browser autoplay restrictions
+            }
+            const first = arrivals[0];
+            notify(`New QR Order for Table ${first.tableNumber} (${first.items.length} items)`, 'info');
+          }
+        }
+        knownQrOrderIds.current = new Set(list.map((o) => o.id));
+        qrListenerReady.current = true;
+        setPendingQrOrders(list);
+      },
+      () => {
+        // Ignore permission errors before auth completes
+      }
+    );
+    return () => unsub();
+  }, [currentUser, superAdminMode, propertyId, notify]);
+
+  const acceptQrOrder = useCallback(
+    async (qrOrder: PendingQrOrder) => {
+      // Price Integrity: validate every item against authoritative POS/Firestore menu items
+      const verifiedItems: OrderItem[] = [];
+      let recalculatedTotal = 0;
+
+      for (const line of qrOrder.items) {
+        const menuItem = state.menuItems.find((m) => m.id === line.itemId && m.isActive);
+        if (!menuItem) {
+          return { ok: false, error: `Item "${line.name}" is no longer on the menu.` };
+        }
+        const defaultVar = menuItem.variations?.find((v) => v.isDefault) || menuItem.variations?.[0];
+        const authoritativePrice = menuItem.pricePos > 0 ? menuItem.pricePos : defaultVar?.pricePos ?? 0;
+        const taxRatePct = state.taxRules.find((t) => t.id === menuItem.taxRuleId)?.totalRatePct ?? 5;
+        const qty = Math.max(1, Math.round(Number(line.qty) || 1));
+        recalculatedTotal += authoritativePrice * qty;
+
+        verifiedItems.push({
+          id: uid('oi'),
+          menuItemId: menuItem.id,
+          itemName: menuItem.itemName,
+          variationName: defaultVar?.name,
+          addons: [],
+          qty,
+          unitPrice: authoritativePrice,
+          taxRatePct,
+          taxType: menuItem.taxType,
+          comment: line.notes?.trim() || '',
+          status: 'kot',
+        });
+      }
+
+      if (verifiedItems.length === 0) {
+        return { ok: false, error: 'Order contains no valid menu items.' };
+      }
+
+      const targetTable = state.tables.find(
+        (t) => t.isActive && t.tableName.trim().toLowerCase() === qrOrder.tableNumber.trim().toLowerCase()
+      );
+      const kotNo = `KOT-${state.kotCounter}`;
+      const kotId = uid('kot');
+      const nowISO = new Date().toISOString();
+      const existingOrder = targetTable
+        ? state.orders.find((o) => o.tableId === targetTable.id && (o.status === 'running' || o.status === 'pending_tender'))
+        : undefined;
+      const targetOrderId = existingOrder?.id || uid('ord');
+
+      const stampedItems = verifiedItems.map((it) => ({ ...it, kotId }));
+
+      const newKot: KotTicket = {
+        id: kotId,
+        kotNo,
+        orderId: targetOrderId,
+        orderType: 'dine_in',
+        tableLabel: targetTable?.tableName || `Table ${qrOrder.tableNumber}`,
+        customerName: qrOrder.customerName || `Table ${qrOrder.tableNumber} Guest`,
+        customerPhone: qrOrder.customerPhone,
+        isNcKot: false,
+        status: 'running',
+        items: stampedItems.map((i) => ({
+          itemName: i.itemName,
+          variationName: i.variationName,
+          addons: [],
+          qty: i.qty,
+          comment: i.comment ? `[QR] ${i.comment}` : '[Table QR Order]',
+        })),
+        createdAt: nowISO,
+        createdBy: currentUser?.fullName || 'QR Accept',
+      };
+
+      setState((prev) => {
+        const nextOrders = existingOrder
+          ? prev.orders.map((o) => {
+              if (o.id !== existingOrder.id) return o;
+              return recalcOrder({
+                ...o,
+                customerName: qrOrder.customerName || o.customerName,
+                customerPhone: qrOrder.customerPhone || o.customerPhone,
+                items: [...o.items, ...stampedItems],
+              });
+            })
+          : [
+              recalcOrder({
+                id: targetOrderId,
+                orderType: 'dine_in',
+                tableId: targetTable?.id,
+                tableLabel: targetTable?.tableName || `Table ${qrOrder.tableNumber}`,
+                customerName: qrOrder.customerName || `Table ${qrOrder.tableNumber} Guest`,
+                customerPhone: qrOrder.customerPhone || '',
+                waiterName: currentUser?.fullName || 'Self Order (QR)',
+                pax: targetTable?.pax || 2,
+                billComment: 'Table QR Self-Order',
+                status: 'running',
+                items: stampedItems,
+                discountType: 'fixed',
+                discountValue: 0,
+                discountAmount: 0,
+                serviceChargePct: 0,
+                serviceChargeAmount: 0,
+                deliveryCharge: 0,
+                containerCharge: 0,
+                waiterTip: 0,
+                taxRemoved: false,
+                loyaltyRedeemedPts: 0,
+                loyaltyRedeemedAmount: 0,
+                earnedPoints: 0,
+                subTotal: 0,
+                taxAmount: 0,
+                cgstAmount: 0,
+                sgstAmount: 0,
+                roundOff: 0,
+                total: 0,
+                paidAmount: 0,
+                creditDue: 0,
+                cashReturn: 0,
+                payments: [],
+                ebillSent: false,
+                createdAt: nowISO,
+                createdBy: currentUser?.fullName || 'QR Accept',
+              }),
+              ...prev.orders,
+            ];
+
+        return {
+          ...prev,
+          kotCounter: prev.kotCounter + 1,
+          kots: [newKot, ...prev.kots],
+          orders: nextOrders,
+          tables: targetTable
+            ? prev.tables.map((t) => (t.id === targetTable.id ? { ...t, status: 'running' as const } : t))
+            : prev.tables,
+        };
+      });
+
+      try {
+        await updateDoc(doc(db, 'orders', qrOrder.id), {
+          status: 'accepted',
+          totalAmount: recalculatedTotal,
+          acceptedAt: serverTimestamp(),
+          acceptedBy: currentUser?.fullName || 'Staff',
+        });
+      } catch {
+        // Optimistic POS state already updated
+      }
+
+      setPrintDoc({ kind: 'kot', kotId, orderId: targetOrderId });
+      notify(`Accepted Table ${qrOrder.tableNumber} QR order & fired ${kotNo}`);
+      return { ok: true };
+    },
+    [state.menuItems, state.taxRules, state.tables, state.kotCounter, state.orders, currentUser, notify, setState]
+  );
+
+  const rejectQrOrder = useCallback(
+    async (qrOrderId: string, reason?: string) => {
+      try {
+        await updateDoc(doc(db, 'orders', qrOrderId), {
+          status: 'cancelled',
+          rejectionReason: reason?.trim() || 'Rejected by restaurant staff',
+          rejectedAt: serverTimestamp(),
+        });
+        notify('QR order rejected', 'info');
+      } catch (err) {
+        notify(err instanceof Error ? err.message : 'Failed to reject QR order', 'error');
+      }
+    },
     [notify]
   );
 
@@ -1446,6 +1685,11 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         addAdvanceOrder,
         upsertCustomer,
         savePropertySettings,
+        pendingQrOrders,
+        qrPanelOpen,
+        setQrPanelOpen,
+        acceptQrOrder,
+        rejectQrOrder,
       }}
     >
       {children}

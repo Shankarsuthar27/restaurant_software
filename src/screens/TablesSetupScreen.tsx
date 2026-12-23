@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Layers, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Layers, MapPin, Pencil, Plus, QrCode, Trash2 } from 'lucide-react';
 import { useHospitality } from '../store/HospitalityStore';
 import type { DiningTable, FloorArea } from '../types';
 import { Badge, Button, Card, EmptyState, Input, Modal, Select } from '../components/ui';
+import { TableQRModal } from '../components/TableQRModal';
 
 export const TablesSetupScreen: React.FC = () => {
-  const { state, saveFloorArea, deleteFloorArea, saveTable, deleteTable, notify } = useHospitality();
+  const { state, propertyId, saveFloorArea, deleteFloorArea, saveTable, deleteTable, notify } = useHospitality();
+  const [qrTableNumber, setQrTableNumber] = useState<string | null>(null);
 
   // Floor Area Form
   const [areaName, setAreaName] = useState('');
@@ -237,6 +239,14 @@ export const TablesSetupScreen: React.FC = () => {
                         </td>
                         <td className="py-2.5 px-2 text-right">
                           <div className="inline-flex gap-1">
+                            <Button
+                              size="xs"
+                              variant="teal"
+                              onClick={() => setQrTableNumber(t.tableName)}
+                              title={`Generate QR for ${t.tableName}`}
+                            >
+                              <QrCode className="w-3 h-3" /> Generate QR
+                            </Button>
                             <Button size="xs" variant="outline" onClick={() => setEditingTable(t)} title="Edit table">
                               <Pencil className="w-3 h-3" />
                             </Button>
@@ -344,6 +354,14 @@ export const TablesSetupScreen: React.FC = () => {
           </form>
         )}
       </Modal>
+
+      <TableQRModal
+        open={Boolean(qrTableNumber)}
+        onClose={() => setQrTableNumber(null)}
+        restaurantId={propertyId}
+        restaurantName={state.property.name}
+        tableNumber={qrTableNumber || ''}
+      />
     </div>
   );
 };

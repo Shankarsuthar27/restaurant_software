@@ -82,31 +82,68 @@ service cloud.firestore {
 
     // --- B. Tenant-Scoped Property Document & Subcollections ---
     match /properties/{propertyId} {
-      allow read, write: if isSuperAdmin() ||
+      // Allow public single-doc get for QR menu restaurant header (name/currency/address)
+      allow get: if true;
+      allow list, write: if isSuperAdmin() ||
         ((isActiveStaff(propertyId) || tenantOwnerMatches(propertyId)) && isTenantSubscriptionActive(propertyId));
 
       // Public read for QR menu & online ordering catalog
       match /menuCategories/{categoryId} {
-        allow get, list: if isTenantSubscriptionActive(propertyId);
+        allow get, list: if exists(/databases/$(database)/documents/properties/$(propertyId));
         allow write: if isSuperAdmin() || (isActiveStaff(propertyId) && isTenantSubscriptionActive(propertyId));
       }
 
       match /menuItems/{itemId} {
-        allow get, list: if isTenantSubscriptionActive(propertyId);
+        allow get, list: if exists(/databases/$(database)/documents/properties/$(propertyId));
         allow write: if isSuperAdmin() || (isActiveStaff(propertyId) && isTenantSubscriptionActive(propertyId));
       }
 
       match /onlineOrders/{orderId} {
-        allow create: if isTenantSubscriptionActive(propertyId);
+        allow create: if exists(/databases/$(database)/documents/properties/$(propertyId));
         allow read, update, delete: if isSuperAdmin() || (isActiveStaff(propertyId) && isTenantSubscriptionActive(propertyId));
       }
 
       // All other operational subcollections (orders, kots, tables, bills, dayCloses,
-      // reservations, folios, rooms, housekeeping, customers, staff, auditTrail, etc.)
+      // customers, staff, auditTrail, etc.)
       match /{subcollection=**} {
         allow read, write: if isSuperAdmin() ||
           ((isActiveStaff(propertyId) || tenantOwnerMatches(propertyId)) && isTenantSubscriptionActive(propertyId));
       }
+    }
+
+    // --- C. Public Table QR Orders (Root Collection: orders/{orderId}) ---
+    match /orders/{orderId} {
+      // Public guests can read only a specific order by ID (live tracker), never list all orders
+      allow get: if resource.data.source == 'table_qr' ||
+        (isSignedIn() && (isSuperAdmin() || isActiveStaff(resource.data.restaurantId) || tenantOwnerMatches(resource.data.restaurantId)));
+
+      // Authenticated restaurant staff can list & manage QR orders for their restaurantId
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isActiveStaff(resource.data.restaurantId) ||
+        tenantOwnerMatches(resource.data.restaurantId)
+      );
+
+      // Public guest order submission: strict schema & anti-tamper constraints
+      allow create: if request.resource.data.source == 'table_qr' &&
+        request.resource.data.status == 'pending_approval' &&
+        request.resource.data.restaurantId is string &&
+        request.resource.data.restaurantId.size() > 0 &&
+        request.resource.data.tableNumber is string &&
+        request.resource.data.tableNumber.size() > 0 &&
+        request.resource.data.items is list &&
+        request.resource.data.items.size() > 0 &&
+        request.resource.data.items.size() <= 50 &&
+        request.resource.data.totalAmount is number &&
+        request.resource.data.totalAmount >= 0 &&
+        exists(/databases/$(database)/documents/properties/$(request.resource.data.restaurantId));
+
+      // Only authenticated staff of that restaurant can accept/prepare/serve/reject
+      allow update, delete: if isSignedIn() && (
+        isSuperAdmin() ||
+        isActiveStaff(resource.data.restaurantId) ||
+        tenantOwnerMatches(resource.data.restaurantId)
+      );
     }
   }
 }

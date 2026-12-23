@@ -15,9 +15,25 @@ import { DesignShowcaseScreen, SettingsScreen } from './screens/SettingsScreen';
 import { SystemCatalogScreen } from './screens/SystemCatalogScreen';
 import { TablesSetupScreen } from './screens/TablesSetupScreen';
 import { SuperAdminDashboard } from './screens/SuperAdminDashboard';
+import { PublicQRMenu } from './screens/PublicQRMenu';
+import { QRPendingOrdersPanel } from './components/QRPendingOrdersPanel';
+
+function parsePublicQrRoute(pathname: string): { restaurantId: string; tableNumber: string } | null {
+  const match = pathname.match(/^\/order\/([^/]+)\/([^/]+)\/?$/);
+  if (!match) return null;
+  return {
+    restaurantId: decodeURIComponent(match[1]),
+    tableNumber: decodeURIComponent(match[2]),
+  };
+}
 
 const MainApp: React.FC = () => {
   const { currentUser, superAdminMode, route, toasts, dismissToast, storeStatus, storeFailed, saving, logout } = useHospitality();
+
+  const publicQrParams = parsePublicQrRoute(window.location.pathname);
+  if (publicQrParams) {
+    return <PublicQRMenu restaurantId={publicQrParams.restaurantId} tableNumber={publicQrParams.tableNumber} />;
+  }
 
   if (storeStatus) return (
     <main className="p-6 space-y-3" role="status">
@@ -80,6 +96,7 @@ const MainApp: React.FC = () => {
         {renderScreen()}
       </div>
       <TenderDrawer />
+      <QRPendingOrdersPanel />
       <PrintModal />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </AppShell>

@@ -6,6 +6,7 @@ import {
   GitFork,
   Layers,
   Printer,
+  QrCode,
   RefreshCw,
   ShoppingBag,
   Truck,
@@ -18,6 +19,7 @@ import { useHospitality } from '../store/HospitalityStore';
 import type { DiningTable, TableStatus } from '../types';
 import { Button, Drawer, Input, Modal } from '../components/ui';
 import { CustomerModal } from '../components/CustomerModal';
+import { TableQRModal } from '../components/TableQRModal';
 import { formatElapsed, formatShortINR } from '../utils/format';
 
 type StatusFilter = TableStatus | 'all';
@@ -33,6 +35,9 @@ const statusStyles: Record<TableStatus, string> = {
 export const TableViewScreen: React.FC = () => {
   const {
     state,
+    propertyId,
+    pendingQrOrders,
+    setQrPanelOpen,
     openOrderForTable,
     startCounterOrder,
     mergeTables,
@@ -48,6 +53,7 @@ export const TableViewScreen: React.FC = () => {
   const [transferMode, setTransferMode] = useState<TransferMode>(null);
   const [transferSourceId, setTransferSourceId] = useState<string | null>(null);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [qrTableNumber, setQrTableNumber] = useState<string | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeSelectedIds, setMergeSelectedIds] = useState<string[]>([]);
   const [mergedName, setMergedName] = useState('');
@@ -244,6 +250,9 @@ export const TableViewScreen: React.FC = () => {
         {areaTables.map((table) => {
           const order = getActiveOrder(table.id);
           const selectedSource = transferSourceId === table.id;
+          const hasPendingQr = pendingQrOrders.some(
+            (q) => q.tableNumber.trim().toLowerCase() === table.tableName.trim().toLowerCase()
+          );
           const customerName = order?.customerName || 'New Customer';
           const timer = order ? formatElapsed(order.createdAt) : '00 mins';
           return (
@@ -259,22 +268,50 @@ export const TableViewScreen: React.FC = () => {
                 }
               }}
               className={`pressable relative min-h-[148px] cursor-pointer rounded-xl border p-3 shadow-sm hover:-translate-y-0.5 hover:shadow-md ${statusStyles[table.status]} ${
-                selectedSource ? 'ring-2 ring-amber-400 ring-offset-2' : ''
+                selectedSource ? 'ring-2 ring-amber-400 ring-offset-2' : hasPendingQr ? 'ring-2 ring-amber-400 ring-offset-2 animate-pulse' : ''
               }`}
             >
-              <div className="flex items-start justify-between">
-                <span className="text-sm font-bold">{table.tableName}</span>
-                <button
-                  type="button"
-                  aria-label={`Split ${table.tableName}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    splitTableOrder(table.id);
-                  }}
-                  className="h-7 w-7 rounded bg-white text-slate-800 shadow-sm flex items-center justify-center"
-                >
-                  <GitFork className="h-3.5 w-3.5" />
-                </button>
+              <div className="flex items-start justify-between gap-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-sm font-bold truncate">{table.tableName}</span>
+                  {hasPendingQr && (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setQrPanelOpen(true);
+                      }}
+                      className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950 shadow-xs"
+                    >
+                      QR Order!
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`Generate QR for ${table.tableName}`}
+                    title={`Generate QR for ${table.tableName}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setQrTableNumber(table.tableName);
+                    }}
+                    className="h-7 w-7 rounded bg-white text-[#1e3a8a] shadow-sm flex items-center justify-center hover:bg-slate-50"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Split ${table.tableName}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      splitTableOrder(table.id);
+                    }}
+                    className="h-7 w-7 rounded bg-white text-slate-800 shadow-sm flex items-center justify-center"
+                  >
+                    <GitFork className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="mt-5 truncate text-xs opacity-90">{customerName}</div>
               <div className="mt-4 flex items-end justify-between gap-2">
@@ -393,6 +430,13 @@ export const TableViewScreen: React.FC = () => {
       </Modal>
 
       <CustomerModal open={customerOpen} onClose={() => setCustomerOpen(false)} />
+      <TableQRModal
+        open={Boolean(qrTableNumber)}
+        onClose={() => setQrTableNumber(null)}
+        restaurantId={propertyId}
+        restaurantName={state.property.name}
+        tableNumber={qrTableNumber || ''}
+      />
     </div>
   );
 };

@@ -365,6 +365,27 @@ export interface Announcement {
   createdAt: string;
 }
 
+export interface PendingQrOrderItem {
+  itemId: string;
+  name: string;
+  qty: number;
+  price: number;
+  notes?: string;
+}
+
+export interface PendingQrOrder {
+  id: string;
+  restaurantId: string;
+  tableNumber: string;
+  source: 'table_qr';
+  status: 'pending_approval' | 'accepted' | 'preparing' | 'served' | 'cancelled';
+  customerName?: string;
+  customerPhone?: string;
+  items: PendingQrOrderItem[];
+  totalAmount: number;
+  createdAt?: unknown;
+}
+
 export type AppRoute =
   | 'dashboard'
   | 'pos-tables'

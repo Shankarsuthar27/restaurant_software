@@ -14,6 +14,7 @@ import {
   Menu,
   Monitor,
   Palette,
+  QrCode,
   RefreshCw,
   Settings,
   UserRound,
@@ -34,7 +35,7 @@ interface NavItem {
 }
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { state, currentUser, superAdminMode, setSuperAdminMode, route, setRoute, logout, setTenderOrderId, notify } = useHospitality();
+  const { state, currentUser, superAdminMode, setSuperAdminMode, route, setRoute, logout, setTenderOrderId, notify, pendingQrOrders, setQrPanelOpen } = useHospitality();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [birthdayOpen, setBirthdayOpen] = useState(false);
@@ -206,6 +207,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <Wifi className="w-3.5 h-3.5" />
               <span>{route === 'pos-billing' ? 'Online ↓ 9.1 Mbps' : `Online • ${latencyMs}ms`}</span>
             </button>
+
+            {/* Pending QR Orders Alert Button */}
+            <Button
+              size="sm"
+              variant={pendingQrOrders.length > 0 ? 'teal' : 'outline'}
+              onClick={() => setQrPanelOpen(true)}
+              title="Pending QR Table Orders"
+              className={pendingQrOrders.length > 0 ? 'animate-pulse' : ''}
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">QR Orders</span>
+              {pendingQrOrders.length > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-white text-[#0f766e] text-[10px] font-bold">
+                  {pendingQrOrders.length}
+                </span>
+              )}
+            </Button>
 
             {/* Birthday CRM Quick Modal (S07) */}
             <Button

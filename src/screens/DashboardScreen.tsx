@@ -310,13 +310,39 @@ const RecentOrdersCard = ({ orders }: { orders: Order[] }) => {
   const recent = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
   return <AnalyticsCard>
     <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-bold">Recent Orders</h2>
-    <div className="p-4 space-y-3 text-xs">
-      {!recent.length && <p>No recent orders.</p>}
-      {recent.map(order => <div key={order.id} className="flex items-center justify-between gap-3">
-        <div><strong>{order.billNo || order.id}</strong> ? {order.tableLabel || order.orderType.replace('_', ' ')}
-          <div className="text-slate-500">{new Date(order.createdAt).toLocaleString('en-IN')} ? {order.status.replace('_',' ')}</div>
-        </div><strong>{formatINR(order.total)}</strong>
-      </div>)}
+    <div className="divide-y divide-slate-100 px-4 py-2 text-xs">
+      {!recent.length && <p className="py-4 text-slate-500">No recent orders.</p>}
+      {recent.map((order) => {
+        const statusTone =
+          order.status === 'complete'
+            ? 'bg-emerald-50 text-emerald-700'
+            : order.status === 'cancelled'
+            ? 'bg-rose-50 text-rose-700'
+            : order.status === 'pending_tender'
+            ? 'bg-teal-50 text-teal-700'
+            : 'bg-indigo-50 text-indigo-700';
+        return (
+          <div key={order.id} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <strong className="font-mono-num text-slate-900">{order.billNo || order.id}</strong>
+                <span className="text-slate-400">•</span>
+                <span className="font-medium text-slate-700 truncate">
+                  {order.tableLabel || order.orderType.replace('_', ' ')}
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                <span>{new Date(order.createdAt).toLocaleString('en-IN')}</span>
+                <span className="text-slate-300">•</span>
+                <span className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold capitalize ${statusTone}`}>
+                  {order.status.replace('_', ' ')}
+                </span>
+              </div>
+            </div>
+            <strong className="font-mono-num text-sm text-slate-900 shrink-0">{formatINR(order.total)}</strong>
+          </div>
+        );
+      })}
     </div>
   </AnalyticsCard>;
 };

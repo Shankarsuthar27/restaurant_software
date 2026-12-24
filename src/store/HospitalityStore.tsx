@@ -465,14 +465,15 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [notify]);
   const logout = useCallback(async () => {
+    const wasAdmin = currentUser?.role === 'super_admin';
     writer.current = null;
     setCurrentUser(null);
     setSuperAdminMode(false);
-    navigatePath('/login');
+    navigatePath(wasAdmin ? '/admin' : '/login');
     setStoreStatus('Signing out...');
     await saves.current;
     await signOut(auth).catch(error => { setStoreFailed(true); setStoreStatus(error.message); });
-  }, []);
+  }, [currentUser]);
 
   const createRestaurantTenant = useCallback(
     async (input: {

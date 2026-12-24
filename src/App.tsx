@@ -46,9 +46,10 @@ const MainApp: React.FC = () => {
   );
 
   if (!currentUser) {
+    const isAdminLoginPath = window.location.pathname.replace(/\/+$/, '') === '/admin';
     return (
       <>
-        <LoginScreen />
+        <LoginScreen adminOnly={isAdminLoginPath} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </>
     );

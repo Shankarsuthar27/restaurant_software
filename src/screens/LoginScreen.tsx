@@ -4,8 +4,9 @@ import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase/config';
 import { useHospitality } from '../store/HospitalityStore';
 import { Button, Input } from '../components/ui';
+import { navigatePath } from '../routes';
 
-export const LoginScreen: React.FC = () => {
+export const LoginScreen: React.FC<{ adminOnly?: boolean }> = ({ adminOnly = false }) => {
   const { state, login } = useHospitality();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -42,18 +43,24 @@ export const LoginScreen: React.FC = () => {
     <div className="min-h-screen bg-[#f4f6f9] flex items-center justify-center p-4">
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_45px_rgba(30,58,138,0.12)]">
         <div className="px-6 pb-5 pt-8 text-center">
-          <div className="mx-auto inline-flex flex-col rounded-xl bg-[#1e3a8a] px-6 py-3 text-white shadow-md">
+          <div className={`mx-auto inline-flex flex-col rounded-xl px-6 py-3 text-white shadow-md ${adminOnly ? 'bg-[#0f172a]' : 'bg-[#1e3a8a]'}`}>
             <span className="text-3xl font-bold tracking-tight">RestoOS</span>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">Restaurant Operations</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">
+              {adminOnly ? 'Super Admin Control Plane' : 'Restaurant Operations'}
+            </span>
           </div>
-          <h1 className="mt-5 text-lg font-bold text-slate-900">{state.property.name}</h1>
-          <p className="mt-1 text-xs text-slate-500">Secure POS and restaurant operations portal</p>
+          <h1 className="mt-5 text-lg font-bold text-slate-900">
+            {adminOnly ? 'Platform Super Admin' : state.property.name}
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            {adminOnly ? 'Restricted SaaS tenant provisioning & subscription portal' : 'Secure POS and restaurant operations portal'}
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 px-6 pb-7">
           <Input
-            label="Email or staff login ID" type="text"
-            placeholder="Enter email or staff login ID"
+            label={adminOnly ? 'Super Admin Email' : 'Email or staff login ID'} type="text"
+            placeholder={adminOnly ? 'Enter Firebase administrator email' : 'Enter email or staff login ID'}
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
@@ -111,12 +118,26 @@ export const LoginScreen: React.FC = () => {
           )}
 
           {notice && <p role="status" className="text-xs">{notice}</p>}
-          <Button type="submit" disabled={pending} size="lg" className="w-full bg-[#1e3a8a] hover:bg-[#172d6e]">
+          <Button type="submit" disabled={pending} size="lg" className={`w-full ${adminOnly ? 'bg-[#0f172a] hover:bg-slate-800' : 'bg-[#1e3a8a] hover:bg-[#172d6e]'}`}>
             {resetMode ? <KeyRound className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
-            {pending ? 'Please wait...' : resetMode ? 'Send reset link' : 'Sign In'}
+            {pending ? 'Please wait...' : resetMode ? 'Send reset link' : adminOnly ? 'Sign In to Control Plane' : 'Sign In'}
           </Button>
 
-          <p className="text-xs text-slate-500">Platform administrators: use your Firebase administrator email and password.</p>
+          {adminOnly && !resetMode && (
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+              <span>Looking for restaurant POS?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigatePath('/login');
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                }}
+                className="font-semibold text-[#1e3a8a] hover:underline cursor-pointer"
+              >
+                Staff Login →
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>

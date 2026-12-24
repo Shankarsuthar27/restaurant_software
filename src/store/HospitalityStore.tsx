@@ -63,7 +63,7 @@ interface HospitalityContextValue {
   dismissToast: (id: string) => void;
 
   // Auth
-  login: (username: string, password: string, remember: boolean) => Promise<{ ok: boolean; error?: string }>;
+  login: (username: string, password: string, remember: boolean, adminOnly?: boolean) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
 
   // Super Admin SaaS Control Plane
@@ -185,6 +185,7 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [storeFailed, setStoreFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const saves = useRef(Promise.resolve());
+  const loginAttemptMode = useRef<'admin' | 'staff' | null>(null);
   const writer = useRef<((update: React.SetStateAction<HospitalityState>) => void) | null>(null);
   const setState = useCallback((update: React.SetStateAction<HospitalityState>) => writer.current?.(update), []);
   const [route, setRouteState] = useState<AppRoute>(() => routeFromPath(window.location.pathname) ?? 'dashboard');
@@ -401,6 +402,9 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const isAdmin = token.claims.superAdmin === true ||
           (await getDoc(doc(db, 'saasPlatform', 'superAdmin'))).data()?.uids?.includes(account.uid);
         if (!active) return;
+        if (isAdmin && loginAttemptMode.current === 'staff') return;
+        if (!isAdmin && loginAttemptMode.current === 'admin') return;
+        loginAttemptMode.current = null;
         if (isAdmin) {
           adminUser = { id: account.uid, username: account.email ?? '', password: '', fullName: 'Platform Super Admin',
             role: 'super_admin', pinCode: '', isActive: true };
@@ -442,18 +446,36 @@ export const HospitalityProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => { unsubscribe(); endSession(); writer.current = null; };
   }, []);
 
-  const login = useCallback(async (email: string, password: string, remember: boolean) => {
+  const login = useCallback(async (email: string, password: string, remember: boolean, adminOnly = false) => {
     const cleanId = email.trim().toLowerCase();
+    loginAttemptMode.current = adminOnly ? 'admin' : 'staff';
     try {
       await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
-      const tenant = tenantDirectory.current.find(t => t.ownerLoginId?.trim().toLowerCase() === cleanId);
+      const tenant = tenantDirectory.current.find(
+        t => t.ownerLoginId?.trim().toLowerCase() === cleanId || t.propertyId?.trim().toLowerCase() === cleanId
+      );
       const ownerEmail = tenant?.ownerEmail ?? cleanId;
       if (!tenant && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanId)) {
+        loginAttemptMode.current = null;
         return { ok: false, error: 'This terminal does not recognize that login ID. Use the owner email entered when the restaurant was created.' };
       }
-      await signInWithEmailAndPassword(auth, ownerEmail, password);
+      const cred = await signInWithEmailAndPassword(auth, ownerEmail, password);
+      const token = await cred.user.getIdTokenResult();
+      const isAdmin = token.claims.superAdmin === true ||
+        (await getDoc(doc(db, 'saasPlatform', 'superAdmin'))).data()?.uids?.includes(cred.user.uid);
+      if (isAdmin && !adminOnly) {
+        loginAttemptMode.current = null;
+        await signOut(auth);
+        return { ok: false, error: 'Super Admin accounts can only sign in at /admin.' };
+      }
+      if (!isAdmin && adminOnly) {
+        loginAttemptMode.current = null;
+        await signOut(auth);
+        return { ok: false, error: 'Only Super Admin accounts can sign in at /admin.' };
+      }
       return { ok: true };
     } catch (error) {
+      loginAttemptMode.current = null;
       const code = (error as { code?: string })?.code;
       if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(code ?? '')) {
         return { ok: false, error: 'Email or password not recognized. Use your registered staff email or select Forgot password.' };

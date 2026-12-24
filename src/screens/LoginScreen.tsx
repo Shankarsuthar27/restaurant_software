@@ -29,7 +29,7 @@ export const LoginScreen: React.FC<{ adminOnly?: boolean }> = ({ adminOnly = fal
         setNotice('If this staff email is registered, check your inbox for a password reset link.');
         setResetMode(false);
       } else {
-        const res = await login(username, password, remember);
+        const res = await login(username, password, remember, adminOnly);
         if (!res.ok && res.error) setError(res.error);
       }
     } catch (err) {
@@ -59,8 +59,8 @@ export const LoginScreen: React.FC<{ adminOnly?: boolean }> = ({ adminOnly = fal
 
         <form onSubmit={handleSubmit} className="space-y-4 px-6 pb-7">
           <Input
-            label={adminOnly ? 'Super Admin Email' : 'Email or staff login ID'} type="text"
-            placeholder={adminOnly ? 'Enter Firebase administrator email' : 'Enter email or staff login ID'}
+            label={adminOnly ? 'Super Admin Email' : 'Restaurant Email, Property ID, or Login ID'} type="text"
+            placeholder={adminOnly ? 'Enter Firebase administrator email' : 'Enter restaurant email, Property ID, or login ID'}
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
